@@ -598,8 +598,10 @@ const lessonValue = l => l.status === "done" ? 100 : l.status === "upcoming" ? 0
 const classProgress = cid => { const ls = lessonsOf(cid); return ls.length ? Math.round(mean(ls.map(lessonValue))) : 0; };
 const hwTotal = hwId => questionsOf(hwId).reduce((a, q) => a + num(q.max_marks), 0);
 
+const curRole = () => S.preview ? S.preview.role : S.user?.role;
 function myChildren() {
   if (!S.user) return [];
+  if (S.preview) return S.preview.studentIds.map(studentOf).filter(Boolean).sort((a, b) => a.full_name.localeCompare(b.full_name));
   if (S.user.role === "student") return D().students.filter(s => s.user_id === S.user.id);
   return D().students.slice().sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
@@ -716,7 +718,7 @@ async function render() {
   const prev = S.route.view + "/" + S.route.id;
   S.route = parseHash();
   if (prev !== S.route.view + "/" + S.route.id) window.scrollTo(0, 0);
-  const role = S.user.role;
+  const role = curRole();
   const NAV = role === "tutor"
     ? [["overview", "home", "Overview"], ["homework", "sheet", "Homework"], ["marking", "check", "Marking"], ["people", "people", "Students & parents"], ["syllabus", "book", "Syllabus & sessions"]]
     : [["dashboard", "chart", "Dashboard"], ["homework", "sheet", "Homework"], ["progress", "book", "Class progress"]];
@@ -727,15 +729,22 @@ async function render() {
       <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="3" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><div class="bn"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div></div>
       ${api.mode === "demo" ? `<span class="chip warn" title="Sample data — connect Supabase to go live">Demo mode</span>` : ""}
       <div class="grow"></div>
-      <div class="who small"><b>${esc(S.user.full_name)}</b> <span class="muted">· ${esc({ tutor: "Tutor", parent: "Parent", student: "Student" }[role])}</span></div>
+      <div class="who small"><b>${esc(S.preview ? S.preview.label : S.user.full_name)}</b> <span class="muted">· ${esc({ tutor: "Tutor", parent: "Parent", student: "Student" }[role])}${S.preview ? " (preview)" : ""}</span></div>
       <button class="btn-sm" id="logout">Sign out</button>
     </header>
     <div class="layout">
       <nav class="side">${NAV.map(([v, ic, l]) => `<a href="#${v}" class="${active === v ? "on" : ""}">${ICONS[ic]}<span>${l}</span></a>`).join("")}</nav>
-      <main id="main"><div class="spinner"></div></main>
+      <main id="main">${S.preview ? "" : `<div class="spinner"></div>`}</main>
     </div>
     <footer class="foot">${esc(CONFIG.CLASS_NAME)} · BSc Engineering, University of Moratuwa${api.mode === "demo" ? ` · <button class="btn-link small" id="resetDemo">Reset demo data</button>` : ""}</footer>`;
-  $("#logout").onclick = async () => { await api.logout(); S.user = null; S.data = null; location.hash = ""; renderLogin(); };
+  if (S.preview) {
+    const bar = document.createElement("div");
+    bar.style.cssText = "position:sticky;top:58px;z-index:6;background:linear-gradient(90deg,#c77700,#e0a100);color:#fff;padding:.55rem 1.2rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;font-size:.92rem";
+    bar.innerHTML = `<span>👁 <b>Preview:</b> you're seeing exactly what <b>${esc(S.preview.label)}</b> sees. Read-only — nothing you do here is saved.</span><span style="flex:1"></span><button class="btn-sm" id="exitPreview" style="background:#fff;color:#7a4a00;border-color:#fff">✕ Exit preview</button>`;
+    root.querySelector("header.top").after(bar);
+    $("#exitPreview").onclick = () => { const cid = S.preview.classId; S.preview = null; go("class", cid); };
+  }
+  $("#logout").onclick = async () => { S.preview = null; await api.logout(); S.user = null; S.data = null; location.hash = ""; renderLogin(); };
   const rd = $("#resetDemo"); if (rd) rd.onclick = async () => { api.resetDemo(); await refresh(); toast("Demo data reset"); render(); };
 
   const views = role === "tutor" ? TUTOR_VIEWS : FAMILY_VIEWS;
@@ -827,11 +836,11 @@ function renderSignup() {
 /* ======================================================= FAMILY VIEWS */
 function childBar() {
   const kids = myChildren(); const c = currentChild();
-  if (S.user.role !== "parent" || kids.length < 2) return "";
+  if (curRole() !== "parent" || kids.length < 2) return "";
   return `<div class="childbar">${kids.map(k => `<button class="${k.id === c.id ? "on" : ""}" data-child="${k.id}">${esc(k.full_name)}</button>`).join("")}</div>`;
 }
 function familySummary() {
-  const kids = myChildren(); if (S.user.role !== "parent" || kids.length < 2) return "";
+  const kids = myChildren(); if (curRole() !== "parent" || kids.length < 2) return "";
   const cur = currentChild();
   return `<div class="card" style="margin-bottom:1rem"><h2>👨‍👩‍👧 Your children at a glance</h2><div class="grid g${Math.min(3, kids.length)}">${kids.map(k => {
     const st = studentStats(k.id), c = classOf(k.class_id), p = c ? paceOf(c) : null, cp = c ? classProgress(c.id) : 0;
@@ -864,7 +873,7 @@ function dashboardHtml(st, backLink, noPace) {
     <div class="card kpi"><div class="l">Questions right · wrong</div><div class="v"><span style="color:var(--ok)">${s.counts.correct}</span> <span class="muted" style="font-size:1.1rem">·</span> <span style="color:var(--bad)">${s.counts.incorrect + s.counts.not_attempted}</span></div><div class="small muted">${s.counts.partial} partly correct</div></div>
     <div class="card kpi"><div class="l">Syllabus covered in class</div><div class="v">${cp}%</div>${bar(cp, "")}</div>
   </div>
-  ${cls && !noPace ? paceCard(cls, S.user.role === "parent" ? "your child" : S.user.role === "student" ? "you" : st.full_name) : ""}
+  ${cls && !noPace ? paceCard(cls, curRole() === "parent" ? "your child" : curRole() === "student" ? "you" : st.full_name) : ""}
   <div class="grid g2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);margin-bottom:1rem">
     <div class="card"><h2>📈 Score trend</h2>${lineChart(s.trend)}</div>
     <div class="card"><h2>🧮 Question results</h2>${donut(s.counts)}</div>
@@ -933,7 +942,7 @@ const FAMILY_VIEWS = {
           <input type="file" id="files" accept="application/pdf,image/*" multiple style="max-width:320px;margin:auto"></div>
         <div id="fileList" class="small" style="margin:.8rem 0"></div>
         <button class="btn-primary" id="submitBtn" disabled>Submit homework</button>
-        ${S.user.role === "parent" ? `<p class="small muted">You're submitting for <b>${esc(st.full_name)}</b>.</p>` : ""}</div>`;
+        ${curRole() === "parent" ? `<p class="small muted">You're submitting for <b>${esc(st.full_name)}</b>.</p>` : ""}</div>`;
     } else if (!CONFIG.AI_MARKING && sub.status === "submitted") {
       const schemes = await api.getSchemes(h.id); const sc = Object.fromEntries(schemes.map(x => [x.question_id, x]));
       body = `<div class="notice ok" style="margin-bottom:1rem">✓ Handed in on ${fmtDate(sub.submitted_at)}. ${esc(CONFIG.TUTOR_NAME)} will mark it and your marks will appear here. Meanwhile, check your work against the answers below.</div>
@@ -979,6 +988,7 @@ const FAMILY_VIEWS = {
         ["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
         ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
         drop.addEventListener("drop", e => add(e.dataTransfer.files));
+        if (S.preview) { const sb2 = $("#submitBtn", el); sb2.disabled = true; sb2.textContent = "Handing in is off in preview"; input.disabled = true; return; }
         $("#submitBtn", el).onclick = async e => {
           const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Uploading…`;
           try {
@@ -1046,10 +1056,10 @@ function paceCard(cls, who) {
   const gapTxt = Math.abs(p.gap) < 0.5 ? "exactly on plan" : `${f1(Math.abs(p.gap))}% ${p.gap > 0 ? "ahead of" : "behind"} plan (about ${Math.max(1, Math.round(Math.abs(p.gapTopics)))} topic${Math.round(Math.abs(p.gapTopics)) === 1 ? "" : "s"})`;
   const finish = p.finishDate ? p.finishDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
   const onTime = p.finishDate && p.finishDate <= p.exam;
-  const summary = `Classes started on ${fmtDate(cls.start_date)}. In ${f1(p.elapsedW)} weeks ${who} has covered ${f1(p.done)} of ${p.total} topics (${f1(p.actualPct)}%), which is ${gapTxt}. `
+  const summary = `Classes started on ${fmtDate(cls.start_date)}. In ${f1(p.elapsedW)} weeks ${who} ${who === "you" ? "have" : "has"} covered ${f1(p.done)} of ${p.total} topics (${f1(p.actualPct)}%), which is ${gapTxt}. `
     + (onTime ? `At this pace the whole syllabus will be finished by about ${finish}, before the exam, leaving time for revision.`
       : `At this pace about ${Math.round(p.projectedPct)}% of the syllabus will be covered by the exam. To finish everything, we need about ${f1(p.needFromNow)} topics a week from now (currently ${f1(p.pace)}).`)
-    + ` We go at ${who === "your child" ? "your child's" : "the student's"} own speed, making sure each topic is understood before moving on.`;
+    + ` We go at ${who === "your child" ? "your child's" : who === "you" ? "your" : "the student's"} own speed, making sure each topic is understood before moving on.`;
   return `<div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">⏱️ Pace & exam forecast</h2>${chip}</div>
     <p style="margin-top:0">${esc(summary)}</p>
     <div class="grid g4" style="margin:.4rem 0 .6rem">
@@ -1077,7 +1087,7 @@ function progressHtml(cls) {
     <div class="card kpi"><div class="l">Topics completed</div><div class="v">${done}<span class="muted" style="font-size:1rem"> / ${ls.length}</span></div><div class="small muted">Now: ${esc(cur?.title || cls.current_focus || "—")}</div></div>
     <div class="card kpi"><div class="l">Next session</div><div class="v" style="font-size:1.3rem">${fmtDate(cls.next_session_date)}</div><div class="small muted">Coming up: ${esc(next?.title || "—")}</div></div>
   </div>
-  ${paceCard(cls, S.user.role === "parent" ? "your child" : S.user.role === "student" ? "you" : "the student")}
+  ${paceCard(cls, curRole() === "parent" ? "your child" : curRole() === "student" ? "you" : "the student")}
   <div class="grid g2" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
     <div><div class="card" style="margin-bottom:1rem"><h2>Units</h2>
       ${units.map(g => { const p = Math.round(mean(g.list.map(lessonValue))); const d = g.list.filter(l => l.status === "done").length;
@@ -1172,7 +1182,7 @@ const TUTOR_VIEWS = {
     return {
       html: `<p><a href="#overview">← All classes</a></p>
       <div class="pagehead"><div><h1>${esc(c.name)}</h1><div class="muted">${sts.map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")} · next class ${fmtDate(c.next_session_date)}</div></div>
-        <div class="row"><a class="btn" href="#homework/${c.id}">📝 Homework</a><a class="btn" href="#syllabus/${c.id}">📚 Edit syllabus & session</a></div></div>
+        <div class="row"><button id="viewStudent">👁 View as student</button><button id="viewParent">👁 View as parent</button><a class="btn" href="#homework/${c.id}">📝 Homework</a><a class="btn" href="#syllabus/${c.id}">📚 Edit syllabus & session</a></div></div>
       <div class="grid g2" style="margin-bottom:1rem">
         <div class="card"><h2>✅ Waiting for you to mark <span class="chip">${review.length}</span></h2>
           ${review.length ? review.map(s => { const st = studentOf(s.student_id), h = hwOf(s.homework_id); return `<div class="list-item clickable" data-sub="${s.id}"><div class="grow"><b>${esc(h?.title)}</b><div class="small muted">${esc(st?.full_name)} · handed in ${fmtDate(s.submitted_at)}</div></div><span class="chip warn">Mark now</span></div>`; }).join("") : `<div class="empty">Nothing to mark.</div>`}
@@ -1193,6 +1203,14 @@ const TUTOR_VIEWS = {
       mount(el) {
         $$("[data-sub]", el).forEach(r => r.onclick = () => go("sub", r.dataset.sub));
         $$("[data-hwsubs]", el).forEach(r => r.onclick = () => go("hw-subs", r.dataset.hwsubs));
+        const startPreview = p => { S.preview = { ...p, classId: c.id }; S.childId = p.studentIds[0]; go("dashboard"); };
+        const pick = (title, list, cb) => list.length === 1 ? cb(list[0]) : modal(title, `<div class="check-list">${list.map((x, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"} style="width:auto"> ${esc(x.label)}</label>`).join("")}</div>`, { submit: "Open preview", onSubmit: async fd => cb(list[+fd.get("who")]) });
+        $("#viewStudent", el).onclick = () => { if (!sts.length) return toast("Add a student to this class first", true);
+          pick("View as which student?", sts.map(x => ({ role: "student", label: x.full_name, studentIds: [x.id] })), startPreview); };
+        $("#viewParent", el).onclick = () => { if (!sts.length) return toast("Add a student to this class first", true);
+          const pars = D().parents.filter(p => p.student_ids.some(id => sts.some(x => x.id === id)));
+          const opts = pars.length ? pars.map(p => ({ role: "parent", label: p.full_name, studentIds: p.student_ids })) : [{ role: "parent", label: `Parent of ${sts.map(x => x.full_name).join(" & ")}`, studentIds: sts.map(x => x.id) }];
+          pick("View as which parent?", opts, startPreview); };
         $$("[data-copy]", el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Code copied"); } catch { toast("Copy didn't work — please type the code", true); } });
         $("#newJoin", el).onclick = () => confirmBox("Make a new class code?", "The old code will stop working for new sign-ups. Existing accounts are not affected.", async () => { await api.saveClass({ ...c, join_code: newCode() }); await refresh(); render(); toast("New class code made"); }, "Make new code");
         $$("[data-newpc]", el).forEach(b => b.onclick = () => confirmBox("Make a new parent code?", "The old code will stop working for new sign-ups. Parents already linked keep access.", async () => { await api.setParentCode(b.dataset.newpc, newCode()); await refresh(); render(); toast("New parent code made"); }, "Make new code"));
