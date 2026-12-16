@@ -80,3 +80,10 @@ Sign in as tutor, then:
 5. If the AI fails (for example, an unreadable photo), the submission shows under "Needs manual marking" and you can enter the marks yourself.
 
 Tip: put method marks in the worked solution (e.g. "M1 for 3x = 15, A1 for x = 5") so the AI awards partial credit the way you would.
+
+---
+
+## Current setup (Dec 2026)
+- **AI marking is switched off** (`AI_MARKING: false` in index.html). Hand-ins go to **Marking → Waiting for you to mark**. Students see every answer as soon as they hand in.
+- **Question papers:** go to Homework → **Upload question papers** and select the PDFs named `G8-001 ….pdf` / `G9-001 ….pdf`. Each one is filed under its homework automatically.
+- To turn AI marking on later: add the `ANTHROPIC_API_KEY` secret in Supabase, then set `AI_MARKING: true`.

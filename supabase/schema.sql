@@ -202,8 +202,7 @@ create policy "scheme read" on public.question_schemes for select
       and h.class_id in (select public.my_class_ids())) or exists (
     select 1 from public.submissions s
     where s.homework_id = question_schemes.homework_id
-      and s.student_id in (select public.my_student_ids())
-      and s.status in ('marked','reviewed')));
+      and s.student_id in (select public.my_student_ids())));
 create policy "scheme tutor" on public.question_schemes for all using (public.is_tutor()) with check (public.is_tutor());
 
 -- submissions
