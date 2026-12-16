@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayuka Hiranya · Mathematics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='22' fill='%230A2A66'/%3E%3Cpath d='M28 96V38L60 74L92 38V96' fill='none' stroke='white' stroke-width='10'/%3E%3Cg stroke='%235CC8FF' stroke-width='4' fill='none'%3E%3Cpath d='M28 20H92M28 14V26M92 14V26'/%3E%3Cpath d='M106 38V96M100 38H112M100 96H112'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="claude:search" content="A class portal for a maths tutor. Students and parents sign in to hand in homework as PDFs or photos, see auto-marked results with worked marking schemes, and follow a progress dashboard with score trends, topic strengths and syllabus coverage. The tutor creates homework, checks marks and manages logins. Similar to a small learning management system or online gradebook.">
+<!-- Demo preview: real logins and AI marking need the Supabase setup in SETUP.md. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script>
+/* =====================================================================
+   SETTINGS — fill these in after you create your Supabase project.
+   While SUPABASE_URL is empty the site runs in DEMO MODE with sample data.
+   (The anon key is safe to put here: the database security rules protect the data.)
+   ===================================================================== */
+window.CONFIG = {
+  SUPABASE_URL: "https://ywojiiqkbhctjiefmjpa.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_ObQl0rL5FR8d-UA62p8bBQ_jK-39MLk",   // public "publishable" key — safe in a web page
+  LOGIN_EMAIL_DOMAIN: "classportal.local",   // must match the edge function setting
+  CLASS_NAME: "Mayuka Hiranya",
+  TUTOR_NAME: "Mayuka"
+};
+</script>
+<style>
+:root{
+  --bg:#f6f7fb; --card:#fff; --ink:#1c2033; --muted:#6b7089; --line:#e6e8f0;
+  --brand:#1F5FD1; --brand-2:#e8f1ff; --navy:#0A2A66; --sky:#5CC8FF; --ok:#1f9d55; --ok-2:#e7f6ee; --warn:#c77700; --warn-2:#fff4e0;
+  --bad:#d23b3b; --bad-2:#fdeaea; --grey:#9aa0b4; --grey-2:#f0f1f5; --radius:14px;
+  --shadow:0 1px 2px rgba(20,25,60,.06),0 4px 16px rgba(20,25,60,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--brand)}
+h1,h2,h3{margin:0 0 .4em;line-height:1.25}
+h1{font-size:1.55rem} h2{font-size:1.15rem} h3{font-size:1rem}
+.muted{color:var(--muted)} .small{font-size:.85rem}
+button,.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:.5em .95em;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:.4em;text-decoration:none;white-space:nowrap}
+button:hover,.btn:hover{border-color:#c9cde0}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-primary:hover{filter:brightness(1.07);border-color:var(--brand)}
+.btn-danger{color:var(--bad)} .btn-sm{padding:.3em .65em;font-size:.85rem}
+.btn-link{border:none;background:none;color:var(--brand);padding:0}
+button:disabled{opacity:.55;cursor:default}
+input,select,textarea{font:inherit;width:100%;padding:.55em .7em;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #a9c8ff;border-color:var(--brand)}
+label{display:block;font-size:.85rem;color:var(--muted);margin:.7em 0 .25em}
+.row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.grid{display:grid;gap:1rem}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.1rem 1.2rem;box-shadow:var(--shadow)}
+.card h2{display:flex;align-items:center;gap:.5em}
+.kpi .v{font-size:1.8rem;font-weight:700;letter-spacing:-.02em}
+.kpi .l{color:var(--muted);font-size:.85rem}
+.chip{display:inline-block;white-space:nowrap;padding:.12em .6em;border-radius:99px;font-size:.78rem;font-weight:600;background:var(--grey-2);color:#555}
+.chip.ok{background:var(--ok-2);color:var(--ok)} .chip.warn{background:var(--warn-2);color:var(--warn)}
+.chip.bad{background:var(--bad-2);color:var(--bad)} .chip.brand{background:var(--brand-2);color:var(--brand)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:.6em .5em;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:none}
+.table-wrap{overflow-x:auto}
+.bar{height:10px;background:var(--grey-2);border-radius:99px;overflow:hidden}
+.bar>span{display:block;height:100%;border-radius:99px;background:var(--brand)}
+.bar.ok>span{background:var(--ok)} .bar.warn>span{background:var(--warn)} .bar.bad>span{background:var(--bad)}
+/* shell */
+header.top{background:#fff;border-bottom:1px solid var(--line);padding:.7rem 1.2rem;display:flex;align-items:center;gap:1rem;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;color:var(--navy);display:flex;align-items:center;gap:.55em}
+.brand .mark{width:34px;height:34px;flex-shrink:0}.brand .bn{display:flex;flex-direction:column;line-height:1.1}.brand .bn b{color:var(--navy);font-size:1.05rem;letter-spacing:-.01em}.brand .bn small{font-size:.62rem;letter-spacing:.3em;color:#1F8FD6;font-weight:600}
+.login-hero{background:var(--navy);border-radius:16px 16px 0 0;padding:1.6rem;display:flex;flex-direction:column;align-items:center;gap:.5rem;color:#fff}.login-hero .mark{width:84px;height:84px}.login-hero b{font-size:1.5rem;letter-spacing:-.02em}.login-hero small{font-size:.7rem;letter-spacing:.3em;color:var(--sky);font-weight:600}
+.layout{display:flex;min-height:calc(100vh - 58px)}
+nav.side{width:220px;padding:1rem .7rem;border-right:1px solid var(--line);background:#fff;flex-shrink:0}
+nav.side a{display:flex;align-items:center;gap:.6em;padding:.55em .8em;border-radius:10px;color:var(--ink);text-decoration:none;margin-bottom:2px}
+nav.side a:hover{background:var(--grey-2)}
+nav.side a.on{background:var(--brand-2);color:var(--brand);font-weight:600}
+main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
+@media(max-width:800px){
+  .layout{flex-direction:column}
+  nav.side{width:auto;display:flex;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:.4rem}
+  nav.side a{white-space:nowrap;margin:0 2px}
+  main{padding:1rem}
+  header.top .who{display:none}
+}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.1rem}
+.childbar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.childbar button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.list-item{display:flex;align-items:center;gap:1rem;padding:.75rem 0;border-bottom:1px solid var(--line)}
+.list-item:last-child{border-bottom:none}
+.clickable{cursor:pointer} .clickable:hover{background:#fafbff}
+.empty{padding:1.5rem;text-align:center;color:var(--muted)}
+.notice{padding:.8rem 1rem;border-radius:12px;background:var(--brand-2);color:#0A2A66;font-size:.92rem}
+.notice.warn{background:var(--warn-2);color:#7a4a00} .notice.bad{background:var(--bad-2);color:#8a1f1f} .notice.ok{background:var(--ok-2);color:#145c33}
+.drop{border:2px dashed #c9cde0;border-radius:14px;padding:1.4rem;text-align:center;background:#fafbff}
+.drop.over{border-color:var(--brand);background:var(--brand-2)}
+.scheme{border-left:3px solid var(--brand);background:#fafbff;padding:.7rem .9rem;border-radius:0 10px 10px 0;margin:.4rem 0 1rem}
+.score-big{font-size:2.6rem;font-weight:800;letter-spacing:-.03em}
+.pct-fill{font-weight:700}
+.qrow{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin-bottom:.7rem;background:#fcfcfe}
+.lesson{display:grid;grid-template-columns:28px 1fr 140px;gap:.8rem;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.lesson:last-child{border-bottom:none}
+.dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.dot.done{background:var(--ok);color:#fff} .dot.in_progress{background:var(--warn);color:#fff} .dot.upcoming{background:var(--grey-2);color:var(--grey)}
+.spinner{width:18px;height:18px;border:3px solid var(--brand-2);border-top-color:var(--brand);border-radius:50%;animation:spin 1s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* login */
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:1rem;background:linear-gradient(135deg,#e8f1ff,#f6f7fb 60%)}
+.login{width:100%;max-width:400px}
+/* modal + toast */
+.overlay{position:fixed;inset:0;background:rgba(20,24,50,.45);display:grid;place-items:center;z-index:50;padding:1rem}
+.modal{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:1.3rem 1.4rem;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal.wide{max-width:820px}
+.modal .actions{display:flex;justify-content:flex-end;gap:.6rem;margin-top:1.2rem}
+.err{color:var(--bad);font-size:.9rem;margin-top:.6rem}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2033;color:#fff;padding:.65em 1.1em;border-radius:12px;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1} #toast.bad{background:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;font-size:.85rem}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:.35em;vertical-align:middle}
+.check-list label{display:flex;align-items:center;gap:.5em;color:var(--ink);font-size:.95rem;margin:.35em 0}
+.check-list input{width:auto}
+footer.foot{padding:1.2rem;text-align:center;color:var(--muted);font-size:.8rem}
+
+/* ===== Blueprint theme (from the Mayuka Hiranya logo: navy #0A2A66 → blue #1F5FD1 → sky #5CC8FF) ===== */
+:root{--grad:linear-gradient(135deg,#0A2A66 0%,#1F5FD1 60%,#5CC8FF 100%);--grad-h:linear-gradient(90deg,#0A2A66,#1F5FD1 70%,#3FA9F5);--bg:#f2f6fc;--line:#dfe7f3;--ink:#10224a;--muted:#5f6f8c;--grey-2:#edf2f9}
+body{background-color:var(--bg);background-image:linear-gradient(rgba(31,95,209,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(31,95,209,.045) 1px,transparent 1px);background-size:24px 24px}
+h1,h2,h3{color:var(--navy)}
+header.top{background:var(--grad-h);border-bottom:none;box-shadow:0 2px 12px rgba(10,42,102,.25)}
+header.top .brand .bn b{color:#fff} header.top .brand .bn small{color:var(--sky)}
+header.top .who b{color:#fff} header.top .who .muted{color:#bcd6ff}
+header.top #logout{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+header.top #logout:hover{background:rgba(255,255,255,.22)}
+header.top .chip.warn{background:rgba(255,255,255,.16);color:#fff}
+nav.side{background:linear-gradient(180deg,#0A2A66 0%,#123b86 100%);border-right:none}
+nav.side a{color:#d6e5ff}
+nav.side a:hover{background:rgba(255,255,255,.08)}
+nav.side a.on{background:linear-gradient(90deg,rgba(92,200,255,.28),rgba(92,200,255,.08));color:#fff;box-shadow:inset 3px 0 0 var(--sky)}
+.btn-primary,.childbar button.on{background:var(--grad);border-color:transparent;color:#fff}
+.btn-primary:hover{filter:brightness(1.08);border-color:transparent}
+button,.btn{border-color:var(--line)} button:hover,.btn:hover{border-color:#9fc0ef}
+.card{border-color:var(--line);box-shadow:0 1px 2px rgba(10,42,102,.05),0 6px 20px rgba(10,42,102,.06)}
+.card.kpi{position:relative;overflow:hidden}
+.card.kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--grad-h)}
+.kpi .v{color:var(--navy)}
+.bar{background:#e4ecf8}
+.bar>span{background:var(--grad-h)}
+.chip.brand{background:#e1f2ff;color:var(--navy)}
+.notice{background:linear-gradient(90deg,#e3f1ff,#eef7ff);color:var(--navy);border-left:4px solid var(--sky)}
+.notice.warn{border-left-color:var(--warn)} .notice.bad{border-left-color:var(--bad)} .notice.ok{border-left-color:var(--ok)}
+.scheme{border-left-color:var(--sky);background:#f2f8ff}
+.clickable:hover{background:#f0f6ff}
+.dot.upcoming{background:#e4ecf8;color:#8aa0c4}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(92,200,255,.55);border-color:var(--brand)}
+.login-wrap{background:radial-gradient(1200px 600px at 20% 0%,#1F5FD1 0%,transparent 60%),linear-gradient(160deg,#0A2A66,#081f4d);position:relative}
+.login-wrap::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:28px 28px;pointer-events:none}
+.login{position:relative}
+.login-hero{background:var(--grad)}
+.login .card{box-shadow:0 20px 60px rgba(0,0,0,.35)}
+footer.foot{color:var(--muted)}
+#toast{background:var(--navy)}
+
+nav.side .ni{width:19px;height:19px;flex-shrink:0;color:var(--sky);opacity:.85}
+nav.side a.on .ni{color:#fff;opacity:1}
+nav.side a span{background:linear-gradient(90deg,#ffffff,#cfe6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav.side a.on span{background:linear-gradient(90deg,#ffffff,var(--sky));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+@media(max-width:800px){nav.side{background:var(--navy)} nav.side a.on{box-shadow:inset 0 -3px 0 var(--sky)}}
+</style>
+</head>
+<body>
+<div id="root"><div class="login-wrap"><div class="spinner"></div></div></div>
+<div id="toast"></div>
+<script src="syllabus-data.js"></script>
+<script>
+(function(){
+"use strict";
+const CONFIG = window.CONFIG;
+const LIVE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+
+/* ------------------------------------------------------------------ utils */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nl2br = v => esc(v).replace(/\n/g, "<br>");
+const rich = v => esc(v).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+const newId = () => (crypto && crypto.randomUUID) ? crypto.randomUUID()
+  : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
+const todayStr = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const fmtDate = d => { if (!d) return "—"; const x = new Date(d.length === 10 ? d + "T00:00:00" : d); return isNaN(x) ? "—" : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
+const fmtShort = d => { if (!d) return ""; const x = new Date(d.length === 10 ? d + "T00:00:00" : d); return x.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : null;
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const num = v => { const n = Number(v); return isNaN(n) ? 0 : n; };
+const fmtMark = v => { const n = num(v); return Number.isInteger(n) ? String(n) : n.toFixed(1); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const level = p => p == null ? "" : p >= 75 ? "ok" : p >= 50 ? "warn" : "bad";
+
+let toastTimer;
+function toast(msg, bad) {
+  const t = $("#toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", 3200);
+}
+
+async function prepareUpload(file) {
+  // Shrink big phone photos so upload + AI marking stays fast.
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch { return file; }
+}
+const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
+
+/* ============================================================ DEMO BACKEND */
+function makeDemoBackend() {
+  const KEY = "classportal-demo-v7", SESSION = "classportal-demo-session";
+  const blobs = {}; // in-memory uploaded files for this visit
+  let db = null;
+  try { db = JSON.parse(lsGet(KEY)); } catch {}
+  if (!db || !db.accounts) db = seedDemo();
+  const save = () => lsSet(KEY, JSON.stringify(db));
+  save();
+
+  const acc = id => db.accounts.find(a => a.id === id);
+  const prof = a => a && ({ id: a.id, role: a.role, full_name: a.full_name, username: a.username });
+  let me = prof(acc(lsGet(SESSION)));
+
+  function visibleStudentIds() {
+    if (me.role === "tutor") return db.students.map(s => s.id);
+    return [...new Set([
+      ...db.students.filter(s => s.user_id === me.id).map(s => s.id),
+      ...db.links.filter(l => l.parent_id === me.id).map(l => l.student_id)])];
+  }
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const recalc = sid => {
+    const s = db.submissions.find(x => x.id === sid); if (!s) return;
+    const rs = db.results.filter(r => r.submission_id === sid);
+    const qs = db.questions.filter(q => q.homework_id === s.homework_id);
+    s.total_score = rs.reduce((a, r) => a + num(r.marks_awarded), 0);
+    s.total_max = qs.reduce((a, q) => a + num(q.max_marks), 0);
+  };
+
+  return {
+    mode: "demo",
+    async login(username, password) {
+      const a = db.accounts.find(x => x.username === username.trim().toLowerCase() && x.password === password);
+      if (!a) throw new Error("Wrong username or password.");
+      me = prof(a); lsSet(SESSION, a.id); return me;
+    },
+    async session() { return me; },
+    async logout() { me = null; lsSet(SESSION, null); },
+    resetDemo() { db = seedDemo(); save(); },
+
+    async loadAll() {
+      const tutor = me.role === "tutor";
+      const sids = visibleStudentIds();
+      const students = db.students.filter(s => sids.includes(s.id)).map(s => ({ ...s, username: tutor ? (acc(s.user_id)?.username || "") : undefined }));
+      const classIds = tutor ? db.classes.map(c => c.id) : [...new Set(students.map(s => s.class_id).filter(Boolean))];
+      const homeworks = db.homeworks.filter(h => tutor || (h.published && classIds.includes(h.class_id)));
+      const hwIds = homeworks.map(h => h.id);
+      const submissions = db.submissions.filter(s => tutor || sids.includes(s.student_id));
+      const subIds = submissions.map(s => s.id);
+      return clone({
+        classes: db.classes.filter(c => classIds.includes(c.id)),
+        students,
+        parents: tutor ? db.accounts.filter(a => a.role === "parent").map(a => ({ id: a.id, full_name: a.full_name, username: a.username, student_ids: db.links.filter(l => l.parent_id === a.id).map(l => l.student_id) })) : [],
+        lessons: db.lessons.filter(l => classIds.includes(l.class_id)),
+        homeworks,
+        questions: db.questions.filter(q => hwIds.includes(q.homework_id)),
+        submissions,
+        results: db.results.filter(r => subIds.includes(r.submission_id)),
+      });
+    },
+    async getSchemes(hwId) {
+      if (me.role !== "tutor") {
+        const sids = visibleStudentIds();
+        const ok = db.homeworks.some(h => h.id === hwId && h.completed_offline && h.published) || db.submissions.some(s => s.homework_id === hwId && sids.includes(s.student_id) && ["marked", "reviewed"].includes(s.status));
+        if (!ok) return [];
+      }
+      return clone(db.schemes.filter(s => s.homework_id === hwId));
+    },
+    async fileUrl(bucket, path) { return blobs[path] || null; },
+
+    async saveClass(c) { const i = db.classes.findIndex(x => x.id === c.id); if (i >= 0) db.classes[i] = { ...db.classes[i], ...c }; else db.classes.push({ id: newId(), ...c }); save(); },
+    async deleteClass(id) { db.classes = db.classes.filter(c => c.id !== id); db.students.forEach(s => { if (s.class_id === id) s.class_id = null; }); db.lessons = db.lessons.filter(l => l.class_id !== id); db.homeworks = db.homeworks.filter(h => h.class_id !== id); save(); },
+    async createStudent({ full_name, class_id, username, password }) {
+      username = username.trim().toLowerCase();
+      if (db.accounts.some(a => a.username === username)) throw new Error("That username is already taken.");
+      const a = { id: newId(), username, password, role: "student", full_name }; db.accounts.push(a);
+      db.students.push({ id: newId(), full_name, class_id: class_id || null, user_id: a.id }); save();
+    },
+    async updateStudent(s) { const x = db.students.find(y => y.id === s.id); Object.assign(x, { full_name: s.full_name, class_id: s.class_id || null }); const a = acc(x.user_id); if (a) a.full_name = s.full_name; save(); },
+    async deleteStudent(id) { const s = db.students.find(x => x.id === id); db.accounts = db.accounts.filter(a => a.id !== s.user_id); db.students = db.students.filter(x => x.id !== id); db.links = db.links.filter(l => l.student_id !== id); const subIds = db.submissions.filter(x => x.student_id === id).map(x => x.id); db.submissions = db.submissions.filter(x => x.student_id !== id); db.results = db.results.filter(r => !subIds.includes(r.submission_id)); save(); },
+    async createParent({ full_name, username, password, student_ids }) {
+      username = username.trim().toLowerCase();
+      if (db.accounts.some(a => a.username === username)) throw new Error("That username is already taken.");
+      const a = { id: newId(), username, password, role: "parent", full_name }; db.accounts.push(a);
+      (student_ids || []).forEach(sid => db.links.push({ parent_id: a.id, student_id: sid })); save();
+    },
+    async setParentChildren(parent_id, ids) { db.links = db.links.filter(l => l.parent_id !== parent_id).concat(ids.map(sid => ({ parent_id, student_id: sid }))); save(); },
+    async resetPassword(user_id, password) { if (password.length < 6) throw new Error("Password must be at least 6 characters."); acc(user_id).password = password; save(); },
+    async deleteParent(id) { db.accounts = db.accounts.filter(a => a.id !== id); db.links = db.links.filter(l => l.parent_id !== id); save(); },
+
+    async saveLessons(classId, lessons) {
+      lessons.forEach(l => { const x = db.lessons.find(y => y.id === l.id); if (x) Object.assign(x, l); else db.lessons.push({ id: l.id || newId(), class_id: classId, ...l }); });
+      save();
+    },
+    async deleteLesson(id) { db.lessons = db.lessons.filter(l => l.id !== id); save(); },
+
+    async saveHomework(hw, questions, paperFile) {
+      const id = hw.id || newId();
+      if (paperFile) { const p = `${id}/${safeName(paperFile.name)}`; blobs[p] = URL.createObjectURL(paperFile); hw.paper_path = p; }
+      const existing = db.homeworks.find(h => h.id === id);
+      if (existing) Object.assign(existing, hw, { id }); else db.homeworks.push({ ...hw, id, created_at: new Date().toISOString() });
+      const keep = questions.map(q => q.id = q.id || newId());
+      const removed = db.questions.filter(q => q.homework_id === id && !keep.includes(q.id)).map(q => q.id);
+      db.questions = db.questions.filter(q => !removed.includes(q.id));
+      db.results = db.results.filter(r => !removed.includes(r.question_id));
+      db.schemes = db.schemes.filter(s => !removed.includes(s.question_id));
+      questions.forEach((q, i) => {
+        const row = { id: q.id, homework_id: id, position: i, label: q.label, topic: q.topic, max_marks: num(q.max_marks), question_text: q.question_text || "" };
+        const qi = db.questions.findIndex(x => x.id === q.id); qi >= 0 ? db.questions[qi] = row : db.questions.push(row);
+        const sc = { question_id: q.id, homework_id: id, final_answer: q.final_answer, worked_solution: q.worked_solution };
+        const si = db.schemes.findIndex(x => x.question_id === q.id); si >= 0 ? db.schemes[si] = sc : db.schemes.push(sc);
+      });
+      db.submissions.filter(s => s.homework_id === id).forEach(s => recalc(s.id));
+      save(); return id;
+    },
+    async updateHomework(id, patch) { Object.assign(db.homeworks.find(h => h.id === id), patch); save(); },
+    async deleteHomework(id) { const subIds = db.submissions.filter(s => s.homework_id === id).map(s => s.id); db.homeworks = db.homeworks.filter(h => h.id !== id); db.questions = db.questions.filter(q => q.homework_id !== id); db.schemes = db.schemes.filter(s => s.homework_id !== id); db.submissions = db.submissions.filter(s => s.homework_id !== id); db.results = db.results.filter(r => !subIds.includes(r.submission_id)); save(); },
+
+    async submitHomework(homeworkId, studentId, files) {
+      if (db.submissions.some(s => s.homework_id === homeworkId && s.student_id === studentId)) throw new Error("Already submitted.");
+      const paths = [];
+      for (const [i, f] of files.entries()) { const p = `${studentId}/${homeworkId}/${i + 1}-${safeName(f.name)}`; blobs[p] = URL.createObjectURL(f); paths.push(p); }
+      const s = { id: newId(), homework_id: homeworkId, student_id: studentId, file_paths: paths, status: "submitted", submitted_at: new Date().toISOString(), improvement_points: [] };
+      db.submissions.push(s); save();
+      this.runMarking(s.id);
+      return s;
+    },
+    async runMarking(subId) {
+      const s = db.submissions.find(x => x.id === subId); if (!s) return;
+      s.status = "marking"; s.error_message = null; save();
+      await sleep(3500);
+      const qs = db.questions.filter(q => q.homework_id === s.homework_id);
+      db.results = db.results.filter(r => r.submission_id !== subId);
+      qs.forEach(q => {
+        const roll = Math.random(), max = num(q.max_marks);
+        const kind = roll < .6 ? "c" : roll < .85 ? "p" : "i";
+        db.results.push(demoResult(subId, q, kind, true));
+      });
+      recalc(subId);
+      s.status = "marked"; s.marked_at = new Date().toISOString();
+      s.overall_feedback = "DEMO: in the live site, Claude reads the uploaded pages and marks each question against your marking scheme. These marks are random sample marks.";
+      s.improvement_points = ["Show every step of working so method marks can be given", "Check the final answer by substituting it back"];
+      save();
+    },
+    async saveResults(subId, rows, feedback, points, status) {
+      db.results = db.results.filter(r => r.submission_id !== subId).concat(rows.map(r => ({ ...r, submission_id: subId })));
+      const s = db.submissions.find(x => x.id === subId);
+      Object.assign(s, { overall_feedback: feedback, improvement_points: points, status, marked_at: s.marked_at || new Date().toISOString() });
+      recalc(subId); save();
+    },
+    async deleteSubmission(subId) { db.submissions = db.submissions.filter(s => s.id !== subId); db.results = db.results.filter(r => r.submission_id !== subId); save(); },
+  };
+}
+
+const COMMENTS = {
+  c: "Fully correct — well done.",
+  p: "Good method, but there's a slip in the working or final answer — compare with the worked solution.",
+  i: "Not quite — look at the worked solution to see the right method.",
+  n: "No answer found for this question."
+};
+function demoResult(subId, q, kind) {
+  const max = num(q.max_marks);
+  const marks = kind === "c" ? max : kind === "p" ? Math.max(0.5, Math.floor(max / 2) || max - 1 || 0.5) : 0;
+  const result = { c: "correct", p: "partial", i: "incorrect", n: "not_attempted" }[kind];
+  return { submission_id: subId, question_id: q.id, marks_awarded: marks, result, comment: COMMENTS[kind] };
+}
+
+const DONE_UP_TO = { y8: 18, y9: 17 }; // Grade 8: up to Operations with +/− decimals & fractions; Grade 9: up to Percentage problems & change
+const MARKS = t => /\b(explain|show that|why)\b/i.test(t) ? 2 : 1;
+function seedDemo() {
+  const BANK = window.SYLLABUS_BANK || { y8: [], y9: [] };
+  const db = { accounts: [], classes: [], students: [], links: [], lessons: [], homeworks: [], questions: [], schemes: [], submissions: [], results: [] };
+  const A = (username, role, full_name) => { const a = { id: newId(), username, password: role === "tutor" ? "tutor123" : "demo123", role, full_name }; db.accounts.push(a); return a; };
+  A("tutor", "tutor", CONFIG.TUTOR_NAME);
+  const nextDow = dow => { const d = new Date(); const add = ((dow - d.getDay()) + 7) % 7 || 7; return addDays(add); };
+  const defs = [
+    ["y8", "IXL Grade 08 UK", "UK KS3 · Year 8 (IXL skill plan)", nextDow(0), "Sunday 11:00 PM – 1:00 AM Sri Lanka time (5:30 – 7:30 PM UK)", "student8", "Grade 8 student"],
+    ["y9", "IXL Grade 09 UK", "UK KS3 · Year 9 (IXL skill plan)", nextDow(5), "Friday 11:00 PM – 1:00 AM Sri Lanka time (5:30 – 7:30 PM UK)", "student9", "Grade 9 student"],
+  ];
+  const parent = A("parent", "parent", "Parent");
+  for (const [key, name, syl, next, when, su, sn] of defs) {
+    const units = BANK[key] || [];
+    const first = units[0]?.topics[0]?.title || "";
+    const cls = { id: newId(), name, syllabus: syl, start_date: "2026-10-26", exam_date: "2027-07-01", current_focus: `Number — ${first}`, next_session_date: next,
+      next_session_plan: `Class time: ${when}.\nNext: ${first} — notes, worked examples and the IXL skill examples from the tute.` };
+    db.classes.push(cls);
+    let pos = 0;
+    units.forEach(u => u.topics.forEach((t, ti) => {
+      const l = { id: newId(), class_id: cls.id, position: pos++, unit: u.unit, title: t.title, status: "upcoming", percent: 0 };
+      db.lessons.push(l);
+      const h = { id: newId(), class_id: cls.id, lesson_id: l.id, title: t.title, instructions: `Answer every question on paper. Show your working. Unit: ${u.unit}`,
+        due_date: null, paper_path: null, published: false, created_at: new Date().toISOString() };
+      db.homeworks.push(h);
+      t.questions.forEach((qt, i) => {
+        const q = { id: newId(), homework_id: h.id, position: i, label: "Q" + (i + 1), topic: t.title, max_marks: MARKS(qt), question_text: qt };
+        db.questions.push(q);
+        db.schemes.push({ question_id: q.id, homework_id: h.id, final_answer: t.answers[i] || "", worked_solution: "" });
+      });
+    }));
+    // progress so far: topics 1..doneUpTo of Number are taught and their homework was done before the portal
+    const doneUpTo = DONE_UP_TO[key] || 0;
+    const ls = db.lessons.filter(l => l.class_id === cls.id);
+    ls.slice(0, doneUpTo).forEach(l => { l.status = "done"; l.percent = 100;
+      const h = db.homeworks.find(x => x.lesson_id === l.id); h.published = true; h.completed_offline = true; });
+    const nextL = ls[doneUpTo];
+    if (nextL) { cls.current_focus = `${nextL.unit} — ${nextL.title}`; cls.next_session_plan = `Class time: ${when}.\nNext: ${nextL.title} — notes, worked examples and the IXL skill examples from the tute.`; }
+    const st = A(su, "student", sn);
+    const s = { id: newId(), full_name: sn, class_id: cls.id, user_id: st.id }; db.students.push(s);
+    db.links.push({ parent_id: parent.id, student_id: s.id });
+  }
+  return db;
+}
+
+/* ============================================================ LIVE BACKEND */
+function makeLiveBackend() {
+  const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  let me = null;
+  const chk = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  async function fn(name, body) {
+    const { data, error } = await sb.functions.invoke(name, { body });
+    if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {} throw new Error(msg); }
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+  async function loadProfile(user) {
+    const p = chk(await sb.from("profiles").select("*").eq("id", user.id).maybeSingle());
+    if (!p) throw new Error("This login has no profile yet. Ask the tutor to set it up.");
+    return (me = p);
+  }
+  return {
+    mode: "live",
+    async login(username, password) {
+      const u = username.trim().toLowerCase();
+      const email = u.includes("@") ? u : `${u}@${CONFIG.LOGIN_EMAIL_DOMAIN}`;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/invalid/i.test(error.message) ? "Wrong username or password." : error.message);
+      return loadProfile(data.user);
+    },
+    async session() { const { data } = await sb.auth.getSession(); if (!data.session) return null; try { return await loadProfile(data.session.user); } catch { await sb.auth.signOut(); return null; } },
+    async logout() { await sb.auth.signOut(); me = null; },
+
+    async loadAll() {
+      const q = t => sb.from(t).select("*");
+      const [classes, students, lessons, homeworks, questions, submissions, results, links] = (await Promise.all(
+        [q("classes"), q("students"), q("lessons"), q("homeworks"), q("homework_questions"), q("submissions"), q("question_results"), q("parent_students")])).map(chk);
+      let parents = [];
+      if (me.role === "tutor") {
+        const profiles = chk(await q("profiles"));
+        const byId = Object.fromEntries(profiles.map(p => [p.id, p]));
+        students.forEach(s => s.username = byId[s.user_id]?.username || "");
+        parents = profiles.filter(p => p.role === "parent").map(p => ({ id: p.id, full_name: p.full_name, username: p.username, student_ids: links.filter(l => l.parent_id === p.id).map(l => l.student_id) }));
+      }
+      return { classes, students, parents, lessons, homeworks, questions, submissions, results };
+    },
+    async getSchemes(hwId) { return chk(await sb.from("question_schemes").select("*").eq("homework_id", hwId)); },
+    async fileUrl(bucket, path) { const { data } = await sb.storage.from(bucket).createSignedUrl(path, 3600); return data?.signedUrl || null; },
+
+    async saveClass(c) { chk(await sb.from("classes").upsert(c.id ? c : { ...c, id: newId() })); },
+    async deleteClass(id) { chk(await sb.from("classes").delete().eq("id", id)); },
+    async createStudent(p) { await fn("admin-users", { action: "create_student", ...p }); },
+    async updateStudent(s) { chk(await sb.from("students").update({ full_name: s.full_name, class_id: s.class_id || null }).eq("id", s.id)); if (s.user_id) await sb.from("profiles").update({ full_name: s.full_name }).eq("id", s.user_id); },
+    async deleteStudent(id) { await fn("admin-users", { action: "delete_student", student_id: id }); },
+    async createParent(p) { await fn("admin-users", { action: "create_parent", ...p }); },
+    async setParentChildren(parent_id, student_ids) { await fn("admin-users", { action: "set_parent_children", parent_id, student_ids }); },
+    async resetPassword(user_id, password) { await fn("admin-users", { action: "reset_password", user_id, password }); },
+    async deleteParent(id) { await fn("admin-users", { action: "delete_parent", user_id: id }); },
+
+    async saveLessons(classId, lessons) { if (lessons.length) chk(await sb.from("lessons").upsert(lessons.map(l => ({ ...l, id: l.id || newId(), class_id: classId })))); },
+    async deleteLesson(id) { chk(await sb.from("lessons").delete().eq("id", id)); },
+
+    async saveHomework(hw, questions, paperFile) {
+      const id = hw.id || newId();
+      if (paperFile) {
+        const path = `${id}/${Date.now()}-${safeName(paperFile.name)}`;
+        chk(await sb.storage.from("papers").upload(path, paperFile, { upsert: true, contentType: paperFile.type || "application/pdf" }));
+        hw.paper_path = path;
+      }
+      chk(await sb.from("homeworks").upsert({ ...hw, id }));
+      const existing = chk(await sb.from("homework_questions").select("id").eq("homework_id", id)).map(r => r.id);
+      questions.forEach(q => q.id = q.id || newId());
+      const removed = existing.filter(x => !questions.some(q => q.id === x));
+      if (removed.length) chk(await sb.from("homework_questions").delete().in("id", removed));
+      if (questions.length) {
+        chk(await sb.from("homework_questions").upsert(questions.map((q, i) => ({ id: q.id, homework_id: id, position: i, label: q.label, topic: q.topic, max_marks: num(q.max_marks), question_text: q.question_text || "" }))));
+        chk(await sb.from("question_schemes").upsert(questions.map(q => ({ question_id: q.id, homework_id: id, final_answer: q.final_answer, worked_solution: q.worked_solution }))));
+      }
+      return id;
+    },
+    async updateHomework(id, patch) { chk(await sb.from("homeworks").update(patch).eq("id", id)); },
+    async deleteHomework(id) {
+      const subs = chk(await sb.from("submissions").select("file_paths").eq("homework_id", id));
+      const paths = subs.flatMap(s => s.file_paths || []);
+      if (paths.length) await sb.storage.from("submissions").remove(paths);
+      chk(await sb.from("homeworks").delete().eq("id", id));
+    },
+
+    async submitHomework(homeworkId, studentId, files) {
+      const paths = [];
+      for (const [i, f] of files.entries()) {
+        const path = `${studentId}/${homeworkId}/${Date.now()}-${i + 1}-${safeName(f.name)}`;
+        chk(await sb.storage.from("submissions").upload(path, f, { contentType: f.type || undefined }));
+        paths.push(path);
+      }
+      const sub = chk(await sb.from("submissions").insert({ homework_id: homeworkId, student_id: studentId, file_paths: paths }).select().single());
+      fn("mark-submission", { submission_id: sub.id }).catch(e => console.warn("marking:", e.message));
+      return sub;
+    },
+    async runMarking(subId) { await fn("mark-submission", { submission_id: subId }); },
+    async saveResults(subId, rows, feedback, points, status) {
+      chk(await sb.from("question_results").upsert(rows.map(r => ({ ...r, submission_id: subId }))));
+      const total = rows.reduce((a, r) => a + num(r.marks_awarded), 0);
+      const sub = S.data.submissions.find(s => s.id === subId);
+      const max = S.data.questions.filter(q => q.homework_id === sub.homework_id).reduce((a, q) => a + num(q.max_marks), 0);
+      chk(await sb.from("submissions").update({ total_score: total, total_max: max, overall_feedback: feedback, improvement_points: points, status, marked_at: sub.marked_at || new Date().toISOString(), error_message: null }).eq("id", subId));
+    },
+    async deleteSubmission(subId) {
+      const sub = S.data.submissions.find(s => s.id === subId);
+      if (sub?.file_paths?.length) await sb.storage.from("submissions").remove(sub.file_paths);
+      chk(await sb.from("submissions").delete().eq("id", subId));
+    },
+  };
+}
+
+/* ================================================================ STATE */
+let api;
+const S = { user: null, data: null, childId: lsGet("cp-child"), route: { view: "", id: "" } };
+let pollTimer = null;
+
+async function refresh() { S.data = await api.loadAll(); }
+const D = () => S.data;
+const byId = (list, id) => D()[list].find(x => x.id === id);
+const classOf = id => byId("classes", id);
+const studentOf = id => byId("students", id);
+const hwOf = id => byId("homeworks", id);
+const questionsOf = hwId => D().questions.filter(q => q.homework_id === hwId).sort((a, b) => a.position - b.position);
+const subFor = (hwId, sid) => D().submissions.find(s => s.homework_id === hwId && s.student_id === sid);
+const resultsOf = subId => D().results.filter(r => r.submission_id === subId);
+const isMarked = s => s && ["marked", "reviewed"].includes(s.status);
+const lessonsOf = cid => D().lessons.filter(l => l.class_id === cid).sort((a, b) => a.position - b.position);
+const lessonValue = l => l.status === "done" ? 100 : l.status === "upcoming" ? 0 : num(l.percent);
+const classProgress = cid => { const ls = lessonsOf(cid); return ls.length ? Math.round(mean(ls.map(lessonValue))) : 0; };
+const hwTotal = hwId => questionsOf(hwId).reduce((a, q) => a + num(q.max_marks), 0);
+
+function myChildren() {
+  if (!S.user) return [];
+  if (S.user.role === "student") return D().students.filter(s => s.user_id === S.user.id);
+  return D().students.slice().sort((a, b) => a.full_name.localeCompare(b.full_name));
+}
+function currentChild() {
+  const kids = myChildren();
+  let c = kids.find(k => k.id === S.childId);
+  if (!c) { c = kids[0]; S.childId = c?.id || null; }
+  return c;
+}
+
+function studentStats(sid) {
+  const st = studentOf(sid);
+  const hws = D().homeworks.filter(h => h.class_id === st.class_id && h.published && !h.completed_offline).sort((a, b) => (a.due_date || "").localeCompare(b.due_date || ""));
+  const subs = D().submissions.filter(s => s.student_id === sid);
+  const marked = subs.filter(s => isMarked(s) && num(s.total_max) > 0);
+  const avg = marked.length ? Math.round(mean(marked.map(s => s.total_score / s.total_max * 100))) : null;
+  const markedIds = new Set(marked.map(s => s.id));
+  const results = D().results.filter(r => markedIds.has(r.submission_id));
+  const counts = { correct: 0, partial: 0, incorrect: 0, not_attempted: 0 };
+  results.forEach(r => counts[r.result] = (counts[r.result] || 0) + 1);
+  const trend = marked.map(s => { const h = hwOf(s.homework_id); return { label: h?.title || "", date: h?.due_date || s.submitted_at, pct: Math.round(s.total_score / s.total_max * 100) }; })
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const topics = {};
+  results.forEach(r => { const q = byId("questions", r.question_id); if (!q) return; const t = q.topic || "General"; topics[t] = topics[t] || { topic: t, got: 0, max: 0, n: 0 }; topics[t].got += num(r.marks_awarded); topics[t].max += num(q.max_marks); topics[t].n++; });
+  const topicList = Object.values(topics).map(t => ({ ...t, pct: pct(t.got, t.max) })).sort((a, b) => a.pct - b.pct);
+  const pending = hws.filter(h => !subs.some(s => s.homework_id === h.id));
+  const overdue = pending.filter(h => h.due_date && h.due_date < todayStr());
+  const latest = marked.slice().sort((a, b) => String(b.marked_at || b.submitted_at).localeCompare(String(a.marked_at || a.submitted_at)));
+  const improve = [];
+  topicList.filter(t => t.pct < 65).slice(0, 3).forEach(t => improve.push({ kind: "topic", text: `Practise ${t.topic}`, sub: `${t.pct}% of marks so far` }));
+  latest.slice(0, 2).forEach(s => (s.improvement_points || []).forEach(p => { if (!improve.some(x => x.text === p)) improve.push({ kind: "tip", text: p, sub: `From “${hwOf(s.homework_id)?.title || ""}”` }); }));
+  if (overdue.length) improve.unshift({ kind: "overdue", text: `${overdue.length} homework overdue`, sub: overdue.map(h => h.title).join(", ") });
+  return { st, hws, subs, marked, avg, counts, trend, topicList, pending, overdue, improve: improve.slice(0, 6), totalQ: results.length };
+}
+
+function hwStatusChip(h, sub) {
+  if (!sub && h.completed_offline) return `<span class="chip ok">✓ Done in class</span>`;
+  if (!sub) return h.due_date && h.due_date < todayStr() ? `<span class="chip bad">Overdue</span>` : `<span class="chip brand">To do</span>`;
+  if (sub.status === "submitted" || sub.status === "marking") return `<span class="chip warn">Marking…</span>`;
+  if (sub.status === "error") return `<span class="chip">Waiting for teacher</span>`;
+  const p = pct(sub.total_score, sub.total_max);
+  return `<span class="chip ${level(p)}">${fmtMark(sub.total_score)}/${fmtMark(sub.total_max)} · ${p}%</span>`;
+}
+const resultChip = r => ({ correct: `<span class="chip ok">Correct</span>`, partial: `<span class="chip warn">Partly correct</span>`, incorrect: `<span class="chip bad">Incorrect</span>`, not_attempted: `<span class="chip">Not attempted</span>` }[r] || "");
+
+/* =============================================================== CHARTS */
+function lineChart(points) {
+  if (!points.length) return `<div class="empty">No marked homework yet.</div>`;
+  const W = 600, H = 220, P = { l: 70, r: 50, t: 18, b: 40 };
+  const iw = W - P.l - P.r, ih = H - P.t - P.b;
+  const x = i => P.l + (points.length === 1 ? iw / 2 : i * iw / (points.length - 1));
+  const y = v => P.t + ih - v / 100 * ih;
+  let g = "";
+  [0, 25, 50, 75, 100].forEach(v => g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e8f0"/><text x="${P.l - 30}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7089">${v}</text>`);
+  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.pct)}`).join(" ");
+  const area = `${path} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
+  const dots = points.map((p, i) => `<g><circle cx="${x(i)}" cy="${y(p.pct)}" r="5" fill="#fff" stroke="#1F5FD1" stroke-width="2.5"><title>${esc(p.label)}: ${p.pct}%</title></circle>
+    <text x="${x(i)}" y="${y(p.pct) - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="#1c2033">${p.pct}%</text>
+    <text x="${x(i)}" y="${H - 22}" text-anchor="middle" font-size="10.5" fill="#6b7089">${esc(p.label.length > 16 ? p.label.slice(0, 15) + "…" : p.label)}</text>
+    <text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#9aa0b4">${esc(fmtShort(p.date))}</text></g>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Homework score trend">${g}<path d="${area}" fill="#5CC8FF" opacity=".14"/><path d="${path}" fill="none" stroke="#0A2A66" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg>`;
+}
+function donut(counts) {
+  const parts = [["correct", "#1f9d55", "Correct"], ["partial", "#e0a100", "Partly correct"], ["incorrect", "#d23b3b", "Incorrect"], ["not_attempted", "#c3c7d6", "Not attempted"]];
+  const total = parts.reduce((a, p) => a + (counts[p[0]] || 0), 0);
+  if (!total) return `<div class="empty">No marked questions yet.</div>`;
+  const R = 52, C = 2 * Math.PI * R; let off = 0, segs = "";
+  parts.forEach(([k, col]) => { const v = counts[k] || 0; if (!v) return; const len = v / total * C; segs += `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${col}" stroke-width="18" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off += len; });
+  const legend = parts.map(([k, col, lab]) => `<div><i style="background:${col}"></i>${lab}: <b>${counts[k] || 0}</b></div>`).join("");
+  return `<div class="row" style="gap:1.4rem"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Question results">${segs}
+    <text x="70" y="68" text-anchor="middle" font-size="24" font-weight="800" fill="#1c2033">${pct(counts.correct || 0, total)}%</text>
+    <text x="70" y="88" text-anchor="middle" font-size="11" fill="#6b7089">fully correct</text></svg>
+    <div class="legend" style="flex-direction:column">${legend}<div class="muted small">${total} questions marked</div></div></div>`;
+}
+const bar = (p, cls) => `<div class="bar ${cls ?? level(p)}"><span style="width:${Math.max(0, Math.min(100, p || 0))}%"></span></div>`;
+
+/* ================================================================ MODAL */
+function modal(title, body, { submit = "Save", onSubmit, wide, danger } = {}) {
+  const ov = document.createElement("div"); ov.className = "overlay";
+  ov.innerHTML = `<form class="modal ${wide ? "wide" : ""}"><h2>${esc(title)}</h2><div>${body}</div><div class="err"></div>
+    <div class="actions"><button type="button" data-close>Cancel</button>${onSubmit ? `<button class="btn-primary ${danger ? "btn-danger" : ""}" type="submit">${esc(submit)}</button>` : ""}</div></form>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.addEventListener("click", e => { if (e.target === ov || e.target.closest("[data-close]")) close(); });
+  const form = ov.querySelector("form");
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = form.querySelector("[type=submit]"); btn.disabled = true; form.querySelector(".err").textContent = "";
+    try { await onSubmit(new FormData(form), form); close(); } catch (err) { form.querySelector(".err").textContent = err.message; btn.disabled = false; }
+  });
+  const first = form.querySelector("input,select,textarea"); if (first) first.focus();
+  return form;
+}
+function confirmBox(title, text, onYes, label = "Delete") { modal(title, `<p>${esc(text)}</p>`, { submit: label, danger: true, onSubmit: onYes }); }
+
+/* ================================================================ ROUTER */
+function go(view, id) { location.hash = id ? `${view}/${id}` : view; }
+function parseHash() { const [view, id] = location.hash.replace(/^#/, "").split("/"); return { view: view || "", id: id || "" }; }
+window.addEventListener("hashchange", () => render());
+
+const ico = d => `<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONS = {
+  chart: ico('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),
+  sheet: ico('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h5"/>'),
+  book: ico('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13M9 7h6"/>'),
+  home: ico('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+  check: ico('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>'),
+  people: ico('<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 1.6 5 4"/>'),
+};
+async function render() {
+  clearTimeout(pollTimer);
+  const root = $("#root");
+  if (!S.user) return renderLogin();
+  const prev = S.route.view + "/" + S.route.id;
+  S.route = parseHash();
+  if (prev !== S.route.view + "/" + S.route.id) window.scrollTo(0, 0);
+  const role = S.user.role;
+  const NAV = role === "tutor"
+    ? [["overview", "home", "Overview"], ["homework", "sheet", "Homework"], ["marking", "check", "Marking"], ["people", "people", "Students & parents"], ["syllabus", "book", "Syllabus & sessions"]]
+    : [["dashboard", "chart", "Dashboard"], ["homework", "sheet", "Homework"], ["progress", "book", "Class progress"]];
+  if (!S.route.view) S.route.view = NAV[0][0];
+  const active = { "hw": "homework", "hw-edit": "homework", "hw-subs": "homework", "sub": "marking" }[S.route.view] || S.route.view;
+  root.innerHTML = `
+    <header class="top">
+      <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="3" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><div class="bn"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div></div>
+      ${api.mode === "demo" ? `<span class="chip warn" title="Sample data — connect Supabase to go live">Demo mode</span>` : ""}
+      <div class="grow"></div>
+      <div class="who small"><b>${esc(S.user.full_name)}</b> <span class="muted">· ${esc({ tutor: "Tutor", parent: "Parent", student: "Student" }[role])}</span></div>
+      <button class="btn-sm" id="logout">Sign out</button>
+    </header>
+    <div class="layout">
+      <nav class="side">${NAV.map(([v, ic, l]) => `<a href="#${v}" class="${active === v ? "on" : ""}">${ICONS[ic]}<span>${l}</span></a>`).join("")}</nav>
+      <main id="main"><div class="spinner"></div></main>
+    </div>
+    <footer class="foot">${esc(CONFIG.CLASS_NAME)} · BSc Engineering, University of Moratuwa${api.mode === "demo" ? ` · <button class="btn-link small" id="resetDemo">Reset demo data</button>` : ""}</footer>`;
+  $("#logout").onclick = async () => { await api.logout(); S.user = null; S.data = null; location.hash = ""; renderLogin(); };
+  const rd = $("#resetDemo"); if (rd) rd.onclick = async () => { api.resetDemo(); await refresh(); toast("Demo data reset"); render(); };
+
+  const views = role === "tutor" ? TUTOR_VIEWS : FAMILY_VIEWS;
+  const v = views[S.route.view] || views[NAV[0][0]];
+  const main = $("#main");
+  try {
+    const out = await v(S.route.id);
+    main.innerHTML = out.html;
+    out.mount && out.mount(main);
+    renderMath(main);
+  } catch (e) { console.error(e); main.innerHTML = `<div class="notice bad">Something went wrong: ${esc(e.message)}</div>`; }
+}
+function renderMath(el) {
+  if (window.renderMathInElement) {
+    try { window.renderMathInElement(el, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }], throwOnError: false }); } catch {}
+  }
+}
+
+/* ================================================================ LOGIN */
+function renderLogin() {
+  $("#root").innerHTML = `
+  <div class="login-wrap"><div class="login">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="login-hero"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#FFFFFF" stroke-width="0.6" opacity="0.18"><path d="M0 12H120M0 24H120M0 36H120M0 48H120M0 60H120M0 72H120M0 84H120M0 96H120M0 108H120M12 0V120M24 0V120M36 0V120M48 0V120M60 0V120M72 0V120M84 0V120M96 0V120M108 0V120"/></g><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="2" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div>
+      <div style="padding:1.6rem 1.8rem 1.8rem">
+      <h1>Sign in</h1><p class="muted" style="margin-top:0">Students and parents: use the username and password from your tutor.</p>
+      <form id="loginForm">
+        <label for="u">Username</label><input id="u" name="u" autocomplete="username" required>
+        <label for="p">Password</label><input id="p" name="p" type="password" autocomplete="current-password" required>
+        <div class="err" id="loginErr"></div>
+        <button class="btn-primary" style="width:100%;justify-content:center;margin-top:1rem" type="submit">Sign in</button>
+      </form>
+    </div></div>
+    ${api.mode === "demo" ? `<div class="card" style="margin-top:1rem">
+      <h3>Demo mode — try a login</h3>
+      <p class="small muted" style="margin-top:0">This preview uses sample data. Tap to fill in:</p>
+      <div class="row">${[["tutor", "tutor123", "Tutor"], ["parent", "demo123", "Parent (both children)"], ["student8", "demo123", "Student (Grade 8)"], ["student9", "demo123", "Student (Grade 9)"]].map(([u, p, l]) => `<button class="btn-sm" data-fill="${u}|${p}">${l}</button>`).join("")}</div>
+    </div>` : ""}
+  </div></div>`;
+  $$("[data-fill]").forEach(b => b.onclick = () => { const [u, p] = b.dataset.fill.split("|"); $("#u").value = u; $("#p").value = p; });
+  $("#loginForm").onsubmit = async e => {
+    e.preventDefault(); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; $("#loginErr").textContent = "";
+    try { S.user = await api.login($("#u").value, $("#p").value); await refresh(); location.hash = ""; render(); }
+    catch (err) { $("#loginErr").textContent = err.message; btn.disabled = false; }
+  };
+}
+
+/* ======================================================= FAMILY VIEWS */
+function childBar() {
+  const kids = myChildren(); const c = currentChild();
+  if (S.user.role !== "parent" || kids.length < 2) return "";
+  return `<div class="childbar">${kids.map(k => `<button class="${k.id === c.id ? "on" : ""}" data-child="${k.id}">${esc(k.full_name)}</button>`).join("")}</div>`;
+}
+function familySummary() {
+  const kids = myChildren(); if (S.user.role !== "parent" || kids.length < 2) return "";
+  const cur = currentChild();
+  return `<div class="card" style="margin-bottom:1rem"><h2>👨‍👩‍👧 Your children at a glance</h2><div class="grid g${Math.min(3, kids.length)}">${kids.map(k => {
+    const st = studentStats(k.id), c = classOf(k.class_id), p = c ? paceOf(c) : null, cp = c ? classProgress(c.id) : 0;
+    const todo = st.pending.length, over = st.overdue.length;
+    const pchip = !p ? "" : p.status === "behind" ? `<span class="chip warn">Behind plan</span>` : p.status === "ahead" ? `<span class="chip ok">Ahead of plan</span>` : `<span class="chip ok">On track</span>`;
+    return `<div class="qrow clickable" data-child="${k.id}" style="margin:0;${k.id === cur?.id ? "border-color:var(--brand);background:var(--brand-2)" : ""}">
+      <div class="row" style="justify-content:space-between"><b>${esc(k.full_name)}</b>${pchip}</div>
+      <div class="small muted">${esc(c?.name || "")}</div>
+      <div class="row" style="justify-content:space-between;margin-top:.5rem"><span class="small">Syllabus covered</span><b>${cp}%</b></div>${bar(cp, "")}
+      <div class="row small" style="justify-content:space-between;margin-top:.5rem"><span>Average score: <b>${st.avg == null ? "—" : st.avg + "%"}</b></span><span>${over ? `<span class="chip bad">${over} overdue</span>` : todo ? `<span class="chip brand">${todo} to do</span>` : `<span class="chip ok">All done</span>`}</span></div>
+      ${p ? `<div class="small muted" style="margin-top:.4rem">Forecast by exam: <b>${Math.round(p.projectedPct)}%</b> of the syllabus</div>` : ""}
+      <div class="small muted" style="margin-top:.3rem">Next class: ${fmtDate(c?.next_session_date)}</div></div>`; }).join("")}</div>
+    <p class="small muted" style="margin:.7rem 0 0">Tap a child to see their full details below.</p></div>`;
+}
+function bindChildBar(el) { $$("[data-child]", el).forEach(b => b.onclick = () => { S.childId = b.dataset.child; lsSet("cp-child", S.childId); render(); }); }
+const noChild = () => ({ html: `<div class="card empty">No student is linked to this login yet. Please contact ${esc(CONFIG.TUTOR_NAME)}.</div>` });
+
+function dashboardHtml(st, backLink) {
+  const s = studentStats(st.id);
+  const cls = classOf(st.class_id);
+  const cp = cls ? classProgress(cls.id) : 0;
+  const cur = cls ? lessonsOf(cls.id).find(l => l.status === "in_progress") : null;
+  const recent = s.hws.slice().reverse().slice(0, 6);
+  return `
+  ${backLink || ""}
+  <div class="pagehead"><div><h1>${esc(st.full_name)}</h1><div class="muted">${esc(cls?.name || "No class")}${cls?.syllabus ? " · " + esc(cls.syllabus) : ""}</div></div></div>
+  <div class="grid g4" style="margin-bottom:1rem">
+    <div class="card kpi"><div class="l">Average homework score</div><div class="v" style="color:var(--${level(s.avg) || "ink"})">${s.avg == null ? "—" : s.avg + "%"}</div><div class="small muted">${s.marked.length} marked</div></div>
+    <div class="card kpi"><div class="l">Homework handed in</div><div class="v">${s.subs.length}<span class="muted" style="font-size:1rem"> / ${s.hws.length}</span></div>${bar(pct(s.subs.length, s.hws.length), "")}${(() => { const n = D().homeworks.filter(h => h.class_id === st.class_id && h.completed_offline).length; return n ? `<div class="small muted" style="margin-top:.3rem">+ ${n} done in class before the portal</div>` : ""; })()}</div>
+    <div class="card kpi"><div class="l">Questions right · wrong</div><div class="v"><span style="color:var(--ok)">${s.counts.correct}</span> <span class="muted" style="font-size:1.1rem">·</span> <span style="color:var(--bad)">${s.counts.incorrect + s.counts.not_attempted}</span></div><div class="small muted">${s.counts.partial} partly correct</div></div>
+    <div class="card kpi"><div class="l">Syllabus covered in class</div><div class="v">${cp}%</div>${bar(cp, "")}</div>
+  </div>
+  ${cls ? paceCard(cls, S.user.role === "parent" ? "your child" : S.user.role === "student" ? "you" : st.full_name) : ""}
+  <div class="grid g2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);margin-bottom:1rem">
+    <div class="card"><h2>📈 Score trend</h2>${lineChart(s.trend)}</div>
+    <div class="card"><h2>🧮 Question results</h2>${donut(s.counts)}</div>
+  </div>
+  <div class="grid g2" style="margin-bottom:1rem">
+    <div class="card"><h2>🎯 Things to improve</h2>
+      ${s.improve.length ? s.improve.map(i => `<div class="list-item"><div style="font-size:1.2rem">${i.kind === "overdue" ? "⏰" : i.kind === "topic" ? "📌" : "💡"}</div><div><div><b>${esc(i.text)}</b></div><div class="small muted">${esc(i.sub)}</div></div></div>`).join("") : `<div class="empty">Nothing flagged yet — great work!</div>`}
+    </div>
+    <div class="card"><h2>📊 Topic performance</h2>
+      ${s.topicList.length ? s.topicList.slice(0, 8).map(t => `<div style="margin:.55rem 0"><div class="row" style="justify-content:space-between"><span>${esc(t.topic)}</span><span class="small"><b>${t.pct}%</b> <span class="muted">(${fmtMark(t.got)}/${fmtMark(t.max)})</span></span></div>${bar(t.pct)}</div>`).join("") : `<div class="empty">Topics appear once homework is marked.</div>`}
+      ${s.topicList.length > 8 ? `<p class="small muted" style="margin-bottom:0">Showing the 8 weakest of ${s.topicList.length} topics.</p>` : ""}
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h2>📝 Homework</h2>
+      ${recent.length ? recent.map(h => { const sub = subFor(h.id, st.id); return `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">Due ${fmtDate(h.due_date)}</div></div>${hwStatusChip(h, sub)}</div>`; }).join("") : `<div class="empty">No homework set on the portal yet.<br><a href="#homework">See homework done in class →</a></div>`}
+    </div>
+    <div class="card"><h2>📚 In class</h2>
+      ${cls ? `<div class="row" style="justify-content:space-between"><span>Syllabus progress</span><b>${cp}%</b></div>${bar(cp, "")}
+      <p><span class="muted small">Now learning</span><br><b>${esc(cur?.title || cls.current_focus || "—")}</b></p>
+      <div class="notice"><b>Next session${cls.next_session_date ? " · " + fmtDate(cls.next_session_date) : ""}</b><br>${nl2br(cls.next_session_plan || "To be announced.")}</div>
+      <p style="margin-bottom:0"><a href="#progress">See all lessons →</a></p>` : `<div class="empty">Not in a class yet.</div>`}
+    </div>
+  </div>`;
+}
+
+const FAMILY_VIEWS = {
+  async dashboard() {
+    const st = currentChild(); if (!st) return noChild();
+    return { html: familySummary() + dashboardHtml(st), mount(el) { bindChildBar(el); $$("[data-hw]", el).forEach(r => r.onclick = () => go("hw", r.dataset.hw)); } };
+  },
+
+  async homework() {
+    const st = currentChild(); if (!st) return noChild();
+    const hws = D().homeworks.filter(h => h.class_id === st.class_id && h.published).sort((a, b) => (b.due_date || "").localeCompare(a.due_date || ""));
+    const offline = hws.filter(h => h.completed_offline && !subFor(h.id, st.id)).sort((a, b) => (byId("lessons", a.lesson_id)?.position ?? 0) - (byId("lessons", b.lesson_id)?.position ?? 0));
+    const todo = hws.filter(h => !h.completed_offline && !subFor(h.id, st.id)), done = hws.filter(h => subFor(h.id, st.id));
+    const row = h => { const sub = subFor(h.id, st.id); return `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">Due ${fmtDate(h.due_date)} · ${questionsOf(h.id).length} questions · ${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>`; };
+    return {
+      html: `${childBar()}<div class="pagehead"><div><h1>Homework</h1><div class="muted">${esc(st.full_name)}</div></div></div>
+      <div class="card" style="margin-bottom:1rem"><h2>To do</h2>${todo.length ? todo.map(row).join("") : `<div class="empty">All caught up 🎉</div>`}</div>
+      <div class="card" style="margin-bottom:1rem"><h2>Handed in</h2>${done.length ? done.map(row).join("") : `<div class="empty">Nothing handed in on the portal yet.</div>`}</div>
+      ${offline.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Done in class before the portal <span class="chip ok">${offline.length}</span></summary><p class="small muted">These were completed and checked in class. No marks are recorded here — open one to see the answers.</p>${offline.map(h => `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b></div><span class="chip ok">✓ Done in class</span></div>`).join("")}</details>` : ""}`,
+      mount(el) { bindChildBar(el); $$("[data-hw]", el).forEach(r => r.onclick = () => go("hw", r.dataset.hw)); }
+    };
+  },
+
+  async hw(id) {
+    const st = currentChild(); const h = hwOf(id);
+    if (!st || !h) return { html: `<div class="card empty">Homework not found. <a href="#homework">Back</a></div>` };
+    const sub = subFor(h.id, st.id);
+    const qs = questionsOf(h.id);
+    const paperUrl = h.paper_path ? await api.fileUrl("papers", h.paper_path) : null;
+    let body = "";
+    const qList = `<div class="card" style="margin-bottom:1rem"><h2>📝 Questions</h2><p class="muted small" style="margin-top:0">Write your answers on paper with full working, numbered the same way (Q1, Q2…).</p>
+      ${qs.map(q => `<div class="list-item" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div><span class="chip">${fmtMark(q.max_marks)} mark${num(q.max_marks) === 1 ? "" : "s"}</span></div>`).join("")}</div>`;
+    if (!sub && h.completed_offline) {
+      const schemes = await api.getSchemes(h.id); const sc = Object.fromEntries(schemes.map(x => [x.question_id, x]));
+      body = `<div class="notice ok" style="margin-bottom:1rem">✓ This homework was done and checked in class before the portal started, so no marks are recorded here.</div>
+        <div class="card"><h2>Questions and answers</h2>${qs.map(q => `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div></div>
+          ${sc[q.id] ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><b>${rich(sc[q.id].final_answer || "—")}</b>${sc[q.id].worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(sc[q.id].worked_solution)}</div>` : ""}</div>` : ""}</div>`).join("")}</div>`;
+    } else if (!sub) {
+      body = qList + `<div class="card"><h2>📤 Hand in your work</h2>
+        <p class="muted" style="margin-top:0">Do the homework on paper, then upload a PDF scan or clear photos of every page (in order). It will be marked automatically and you'll get the full marking scheme straight after.</p>
+        <div class="drop" id="drop"><div style="font-size:2rem">📄</div><p><b>Choose files</b> or drag them here</p>
+          <input type="file" id="files" accept="application/pdf,image/*" multiple style="max-width:320px;margin:auto"></div>
+        <div id="fileList" class="small" style="margin:.8rem 0"></div>
+        <button class="btn-primary" id="submitBtn" disabled>Submit homework</button>
+        ${S.user.role === "parent" ? `<p class="small muted">You're submitting for <b>${esc(st.full_name)}</b>.</p>` : ""}</div>`;
+    } else if (sub.status === "submitted" || sub.status === "marking") {
+      body = `<div class="card"><h2><span class="spinner"></span> Marking in progress…</h2><p class="muted">Handed in ${fmtDate(sub.submitted_at)}. This usually takes under a minute — this page will update by itself.</p>${await filesHtml(sub)}</div>`;
+    } else if (sub.status === "error") {
+      body = `<div class="card"><h2>📬 Handed in</h2><div class="notice warn">Your work was received on ${fmtDate(sub.submitted_at)}. Automatic marking couldn't finish, so ${esc(CONFIG.TUTOR_NAME)} will mark it soon.</div>${await filesHtml(sub)}</div>`;
+    } else {
+      body = await resultsHtml(h, sub, qs);
+    }
+    return {
+      html: `${childBar()}<p><a href="#homework">← All homework</a></p>
+        <div class="pagehead"><div><h1>${esc(h.title)}</h1><div class="muted">${esc(st.full_name)} · Due ${fmtDate(h.due_date)} · ${qs.length} questions · ${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>
+        ${h.instructions ? `<div class="notice" style="margin-bottom:1rem">${nl2br(h.instructions)}</div>` : ""}
+        ${paperUrl ? `<p><a class="btn" href="${esc(paperUrl)}" target="_blank" rel="noopener">📄 Open question paper</a></p>` : h.paper_path ? "" : ""}
+        ${body}`,
+      mount(el) {
+        bindChildBar(el);
+        if (sub && (sub.status === "submitted" || sub.status === "marking")) {
+          pollTimer = setTimeout(async () => { await refresh(); if (parseHash().id === id) render(); }, 4000);
+        }
+        const input = $("#files", el); if (!input) return;
+        let chosen = [];
+        const show = () => {
+          $("#fileList", el).innerHTML = chosen.map((f, i) => `<div class="row" style="padding:.25rem 0">📎 ${esc(f.name)} <span class="muted">(${(f.size / 1048576).toFixed(1)} MB)</span><button class="btn-sm btn-link btn-danger" data-rm="${i}">remove</button></div>`).join("");
+          $("#submitBtn", el).disabled = !chosen.length;
+          $$("[data-rm]", el).forEach(b => b.onclick = () => { chosen.splice(+b.dataset.rm, 1); show(); });
+        };
+        const add = list => {
+          for (const f of list) {
+            if (!(f.type === "application/pdf" || f.type.startsWith("image/"))) { toast(`${f.name}: only PDF or images`, true); continue; }
+            if (f.size > 25 * 1048576) { toast(`${f.name} is larger than 25 MB`, true); continue; }
+            chosen.push(f);
+          }
+          if (chosen.length > 15) { chosen = chosen.slice(0, 15); toast("Maximum 15 files", true); }
+          show();
+        };
+        input.onchange = () => { add(input.files); input.value = ""; };
+        const drop = $("#drop", el);
+        ["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+        ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+        drop.addEventListener("drop", e => add(e.dataTransfer.files));
+        $("#submitBtn", el).onclick = async e => {
+          const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Uploading…`;
+          try {
+            const files = []; for (const f of chosen) files.push(await prepareUpload(f));
+            await api.submitHomework(h.id, st.id, files);
+            await refresh(); toast("Homework handed in!"); render();
+          } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Submit homework"; }
+        };
+      }
+    };
+  },
+
+  async progress() {
+    const st = currentChild(); if (!st) return noChild();
+    const cls = classOf(st.class_id);
+    if (!cls) return { html: childBar() + `<div class="card empty">Not in a class yet.</div>` };
+    return { html: childBar() + progressHtml(cls), mount: bindChildBar };
+  },
+};
+
+const dayMs = 864e5;
+const parseD = d => new Date(d + "T00:00:00");
+function paceOf(cls) {
+  const ls = lessonsOf(cls.id);
+  if (!cls.start_date || !cls.exam_date || !ls.length) return null;
+  const start = parseD(cls.start_date), exam = parseD(cls.exam_date), now = parseD(todayStr());
+  const totalW = (exam - start) / dayMs / 7, elapsedW = Math.max(0, (Math.min(now, exam) - start) / dayMs / 7), leftW = Math.max(0, (exam - now) / dayMs / 7);
+  if (totalW <= 0) return null;
+  const total = ls.length, done = ls.reduce((a, l) => a + lessonValue(l), 0) / 100;
+  const pace = elapsedW > 0 ? done / elapsedW : 0;          // topics per week so far
+  const needed = total / totalW;                              // topics per week to finish exactly on time
+  const plannedNow = Math.min(total, needed * elapsedW);
+  const actualPct = done / total * 100, plannedPct = plannedNow / total * 100;
+  const gap = actualPct - plannedPct;                         // + ahead, − behind (percentage points of the syllabus)
+  const remaining = total - done;
+  const needFromNow = leftW > 0 ? remaining / leftW : Infinity;
+  const projectedPct = Math.min(100, (done + pace * leftW) / total * 100);
+  const finishDate = pace > 0 ? new Date(now.getTime() + remaining / pace * 7 * dayMs) : null;
+  const status = gap >= 3 ? "ahead" : gap <= -3 ? "behind" : "on track";
+  return { total, done, pace, needed, needFromNow, plannedPct, actualPct, gap, projectedPct, finishDate, status, elapsedW, totalW, leftW, start, exam, remaining, gapTopics: gap / 100 * total };
+}
+function paceChart(p) {
+  const W = 600, H = 210, P = { l: 44, r: 18, t: 16, b: 34 }, iw = W - P.l - P.r, ih = H - P.t - P.b;
+  const x = w => P.l + w / p.totalW * iw, y = v => P.t + ih - v / 100 * ih;
+  let g = "";
+  [0, 25, 50, 75, 100].forEach(v => g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e8f0"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7089">${v}%</text>`);
+  const months = []; const d = new Date(p.start); d.setDate(1); d.setMonth(d.getMonth() + 1);
+  while (d <= p.exam) { const w = (d - p.start) / dayMs / 7; months.push(`<text x="${x(w)}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="#6b7089">${d.toLocaleDateString("en-GB", { month: "short" })}</text>`); d.setMonth(d.getMonth() + 1); }
+  const nowX = x(p.elapsedW);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:230px" role="img" aria-label="Syllabus plan compared with actual progress">${g}${months.join("")}
+    <line x1="${x(0)}" y1="${y(0)}" x2="${x(p.totalW)}" y2="${y(100)}" stroke="#9aa0b4" stroke-width="2" stroke-dasharray="5 5"/>
+    <text x="${x(p.totalW) - 4}" y="${y(100) - 6}" text-anchor="end" font-size="11" fill="#6b7089">Plan: 100% by exam</text>
+    <line x1="${nowX}" y1="${y(p.actualPct)}" x2="${x(p.totalW)}" y2="${y(p.projectedPct)}" stroke="#1F5FD1" stroke-width="2" stroke-dasharray="2 4" opacity=".7"/>
+    <line x1="${x(0)}" y1="${y(0)}" x2="${nowX}" y2="${y(p.actualPct)}" stroke="#1F5FD1" stroke-width="3"/>
+    <line x1="${nowX}" x2="${nowX}" y1="${P.t}" y2="${y(0)}" stroke="#c77700" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="${nowX + 5}" y="${P.t + 10}" font-size="10.5" fill="#c77700">Today</text>
+    <circle cx="${nowX}" cy="${y(p.actualPct)}" r="5.5" fill="#fff" stroke="#1F5FD1" stroke-width="3"><title>Done: ${p.actualPct.toFixed(1)}%</title></circle>
+    <circle cx="${x(p.totalW)}" cy="${y(p.projectedPct)}" r="4" fill="#1F5FD1" opacity=".7"><title>Forecast at exam: ${Math.round(p.projectedPct)}%</title></circle>
+    <text x="${x(p.totalW) - 6}" y="${y(p.projectedPct) + 16}" text-anchor="end" font-size="11" font-weight="700" fill="#1F5FD1">${Math.round(p.projectedPct)}% forecast</text></svg>`;
+}
+function paceCard(cls, who) {
+  const p = paceOf(cls); if (!p) return "";
+  const f1 = n => (Math.round(n * 10) / 10).toString();
+  const chip = p.status === "ahead" ? `<span class="chip ok">Ahead of plan</span>` : p.status === "behind" ? `<span class="chip warn">Behind plan</span>` : `<span class="chip ok">On track</span>`;
+  const gapTxt = Math.abs(p.gap) < 0.5 ? "exactly on plan" : `${f1(Math.abs(p.gap))}% ${p.gap > 0 ? "ahead of" : "behind"} plan (about ${Math.max(1, Math.round(Math.abs(p.gapTopics)))} topic${Math.round(Math.abs(p.gapTopics)) === 1 ? "" : "s"})`;
+  const finish = p.finishDate ? p.finishDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  const onTime = p.finishDate && p.finishDate <= p.exam;
+  const summary = `Classes started on ${fmtDate(cls.start_date)}. In ${f1(p.elapsedW)} weeks ${who} has covered ${f1(p.done)} of ${p.total} topics (${f1(p.actualPct)}%), which is ${gapTxt}. `
+    + (onTime ? `At this pace the whole syllabus will be finished by about ${finish}, before the exam, leaving time for revision.`
+      : `At this pace about ${Math.round(p.projectedPct)}% of the syllabus will be covered by the exam. To finish everything, we need about ${f1(p.needFromNow)} topics a week from now (currently ${f1(p.pace)}).`)
+    + ` We go at ${who === "your child" ? "your child's" : "the student's"} own speed, making sure each topic is understood before moving on.`;
+  return `<div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">⏱️ Pace & exam forecast</h2>${chip}</div>
+    <p style="margin-top:0">${esc(summary)}</p>
+    <div class="grid g4" style="margin:.4rem 0 .6rem">
+      <div><div class="small muted">Covered so far</div><b style="font-size:1.25rem">${f1(p.actualPct)}%</b><div class="small muted">plan for today: ${f1(p.plannedPct)}%</div></div>
+      <div><div class="small muted">Current pace</div><b style="font-size:1.25rem">${f1(p.pace)}</b><div class="small muted">topics / week (plan ${f1(p.needed)})</div></div>
+      <div><div class="small muted">Forecast by exam</div><b style="font-size:1.25rem">${Math.round(p.projectedPct)}%</b><div class="small muted">exam ${fmtDate(cls.exam_date)}</div></div>
+      <div><div class="small muted">Weeks left</div><b style="font-size:1.25rem">${Math.floor(p.leftW)}</b><div class="small muted">${f1(p.remaining)} topics to go</div></div>
+    </div>
+    ${paceChart(p)}
+    <div class="legend small" style="margin-top:.3rem"><div><i style="background:#9aa0b4"></i>Plan (even pace to finish by the exam)</div><div><i style="background:#1F5FD1"></i>Actual progress, then forecast at current pace</div></div></div>`;
+}
+
+function progressHtml(cls) {
+  const ls = lessonsOf(cls.id); const cp = classProgress(cls.id);
+  const done = ls.filter(l => l.status === "done").length;
+  const cur = ls.find(l => l.status === "in_progress");
+  const next = ls.find(l => l.status === "upcoming");
+  const units = []; ls.forEach(l => { const u = l.unit || "Lessons"; let g = units.find(x => x.u === u); if (!g) units.push(g = { u, list: [] }); g.list.push(l); });
+  const lessonRow = l => `<div class="lesson"><div class="dot ${l.status}">${l.status === "done" ? "✓" : l.status === "in_progress" ? "▶" : ""}</div>
+        <div><b>${esc(l.title)}</b><div class="small muted">${l.status === "in_progress" ? "in progress" : l.status === "upcoming" ? "coming up" : "completed"}</div></div>
+        <div><div class="small" style="text-align:right">${lessonValue(l)}%</div>${bar(lessonValue(l), l.status === "done" ? "ok" : l.status === "in_progress" ? "warn" : "")}</div></div>`;
+  return `<div class="pagehead"><div><h1>Class progress</h1><div class="muted">${esc(cls.name)}${cls.syllabus ? " · " + esc(cls.syllabus) : ""}</div></div></div>
+  <div class="grid g3" style="margin-bottom:1rem">
+    <div class="card kpi"><div class="l">Syllabus covered</div><div class="v">${cp}%</div>${bar(cp, "")}</div>
+    <div class="card kpi"><div class="l">Topics completed</div><div class="v">${done}<span class="muted" style="font-size:1rem"> / ${ls.length}</span></div><div class="small muted">Now: ${esc(cur?.title || cls.current_focus || "—")}</div></div>
+    <div class="card kpi"><div class="l">Next session</div><div class="v" style="font-size:1.3rem">${fmtDate(cls.next_session_date)}</div><div class="small muted">Coming up: ${esc(next?.title || "—")}</div></div>
+  </div>
+  ${paceCard(cls, S.user.role === "parent" ? "your child" : S.user.role === "student" ? "you" : "the student")}
+  <div class="grid g2" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+    <div><div class="card" style="margin-bottom:1rem"><h2>Units</h2>
+      ${units.map(g => { const p = Math.round(mean(g.list.map(lessonValue))); const d = g.list.filter(l => l.status === "done").length;
+        return `<div style="margin:.7rem 0"><div class="row" style="justify-content:space-between"><b>${esc(g.u)}</b><span class="small">${d}/${g.list.length} topics · <b>${p}%</b></span></div>${bar(p, p >= 100 ? "ok" : p > 0 ? "warn" : "")}</div>`; }).join("") || `<div class="empty">The syllabus hasn't been added yet.</div>`}</div>
+      ${units.map(g => { const active = g.list.some(l => l.status === "in_progress") || (g.list.some(l => l.status === "done") && g.list.some(l => l.status === "upcoming"));
+        return `<details class="card" style="margin-bottom:.7rem" ${active ? "open" : ""}><summary style="cursor:pointer;font-weight:700">${esc(g.u)} <span class="muted small" style="font-weight:400">· ${g.list.length} topics</span></summary>${g.list.map(lessonRow).join("")}</details>`; }).join("")}
+    </div>
+    <div class="card" style="align-self:start"><h2>🗓️ Next session plan</h2>
+      <div class="notice"><b>${fmtDate(cls.next_session_date)}</b><br>${nl2br(cls.next_session_plan || "To be announced.")}</div>
+      ${cls.current_focus ? `<p><span class="muted small">Current focus</span><br><b>${esc(cls.current_focus)}</b></p>` : ""}
+    </div>
+  </div>`;
+}
+
+async function filesHtml(sub) {
+  if (!sub.file_paths?.length) return `<p class="small muted">Sample data — no scanned pages attached.</p>`;
+  const links = [];
+  for (const [i, p] of sub.file_paths.entries()) {
+    const u = await api.fileUrl("submissions", p);
+    links.push(u ? `<a class="btn btn-sm" href="${esc(u)}" target="_blank" rel="noopener">📎 Page/file ${i + 1}</a>` : `<span class="chip">File ${i + 1}</span>`);
+  }
+  return `<div class="row" style="margin-top:.6rem">${links.join("")}</div>`;
+}
+
+async function resultsHtml(h, sub, qs) {
+  const rs = resultsOf(sub.id);
+  const schemes = await api.getSchemes(h.id);
+  const sc = Object.fromEntries(schemes.map(s => [s.question_id, s]));
+  const p = pct(sub.total_score, sub.total_max);
+  return `
+  <div class="grid g2" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin-bottom:1rem">
+    <div class="card" style="text-align:center"><div class="muted small">Score</div><div class="score-big" style="color:var(--${level(p)})">${fmtMark(sub.total_score)}<span class="muted" style="font-size:1.2rem">/${fmtMark(sub.total_max)}</span></div>
+      <div><b>${p}%</b></div>${bar(p)}
+      <div style="margin-top:.7rem">${sub.status === "reviewed" ? `<span class="chip ok">✓ Checked by teacher</span>` : `<span class="chip brand">Auto-marked · teacher review pending</span>`}</div></div>
+    <div class="card"><h2>💬 Feedback</h2><p>${nl2br(sub.overall_feedback || "—")}</p>
+      ${(sub.improvement_points || []).length ? `<h3>To improve</h3><ul style="margin:0;padding-left:1.2rem">${sub.improvement_points.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${await filesHtml(sub)}</div>
+  </div>
+  <div class="card"><h2>✅ Question by question — with marking scheme</h2>
+    ${qs.map(q => { const r = rs.find(x => x.question_id === q.id); const s = sc[q.id];
+      return `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)">
+        <div class="row"><b style="min-width:40px">${esc(q.label)}</b><span class="muted small grow">${esc(q.topic || "")}</span>${r ? resultChip(r.result) : ""}<b>${r ? fmtMark(r.marks_awarded) : "–"}/${fmtMark(q.max_marks)}</b></div>
+        ${q.question_text ? `<div style="margin:.3rem 0 0 48px">${rich(q.question_text)}</div>` : ""}
+        ${r?.comment ? `<div class="small muted" style="margin:.3rem 0 0 48px">💬 ${esc(r.comment)}</div>` : ""}
+        ${s ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><div><b>${rich(s.final_answer || "—")}</b></div>${s.worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(s.worked_solution)}</div>` : ""}</div>` : ""}
+      </div>`; }).join("")}
+  </div>`;
+}
+
+/* ======================================================== TUTOR VIEWS */
+function classSelect(name, value, { all, none } = {}) {
+  return `<select name="${name}" id="${name}">${all ? `<option value="">All classes</option>` : ""}${none ? `<option value="">— No class —</option>` : ""}${D().classes.map(c => `<option value="${c.id}" ${c.id === value ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`;
+}
+const studentsIn = cid => D().students.filter(s => s.class_id === cid).sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+const TUTOR_VIEWS = {
+  async overview() {
+    const cls = D().classes;
+    const review = D().submissions.filter(s => s.status === "marked" || s.status === "error").sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
+    const upcoming = D().homeworks.filter(h => h.published && !h.completed_offline && h.due_date && h.due_date >= todayStr()).sort((a, b) => a.due_date.localeCompare(b.due_date));
+    return {
+      html: `<div class="pagehead"><div><h1>Hello, ${esc(S.user.full_name)} 👋</h1><div class="muted">Here's how your classes are doing.</div></div>
+        <button class="btn-primary" onclick="location.hash='hw-edit/new'">＋ New homework</button></div>
+      ${api.mode === "demo" ? `<div class="notice warn" style="margin-bottom:1rem"><b>Demo mode.</b> Your real classes, syllabus and homework bank are loaded, with placeholder students. Changes are saved only in this browser. Follow SETUP.md to connect your own database, logins and AI marking.</div>` : ""}
+      <div class="grid g${Math.min(3, Math.max(1, cls.length))}" style="margin-bottom:1rem">
+        ${cls.map(c => { const sts = studentsIn(c.id); const avgs = sts.map(s => studentStats(s.id).avg).filter(x => x != null); const a = avgs.length ? Math.round(mean(avgs)) : null; const cp = classProgress(c.id);
+          return `<div class="card"><h2>${esc(c.name)}</h2><div class="muted small">${sts.length} students · ${esc(c.syllabus || "")}</div>
+          <div class="row" style="justify-content:space-between;margin-top:.7rem"><span>Syllabus</span><b>${cp}%</b></div>${bar(cp, "")}
+          <div class="row" style="justify-content:space-between;margin-top:.7rem"><span>Class average</span><b>${a == null ? "—" : a + "%"}</b></div>${bar(a)}
+          ${(() => { const p = paceOf(c); return p ? `<p class="small" style="margin:.6rem 0 0"><b>Pace:</b> ${(Math.round(p.pace * 10) / 10)} topics/week (need ${(Math.round(p.needFromNow * 10) / 10)}) · <b>${p.gap >= 0 ? "+" : ""}${p.gap.toFixed(1)}%</b> vs plan · forecast ${Math.round(p.projectedPct)}% by exam</p>` : ""; })()}
+          <p class="small" style="margin-bottom:0"><b>Next:</b> ${fmtDate(c.next_session_date)} — ${esc(c.current_focus || "")}</p></div>`; }).join("") || `<div class="card empty">Add a class in “Students & parents”.</div>`}
+      </div>
+      <div class="grid g2">
+        <div class="card"><h2>✅ Waiting for your check (${review.length})</h2>
+          ${review.length ? review.slice(0, 8).map(s => { const st = studentOf(s.student_id), h = hwOf(s.homework_id); return `<div class="list-item clickable" data-sub="${s.id}"><div class="grow"><b>${esc(st?.full_name)}</b><div class="small muted">${esc(h?.title)}</div></div>${s.status === "error" ? `<span class="chip bad">Needs manual marking</span>` : hwStatusChip(h, s)}</div>`; }).join("") : `<div class="empty">All checked.</div>`}
+        </div>
+        <div class="card"><h2>📅 Homework due soon</h2>
+          ${upcoming.length ? upcoming.map(h => { const sts = studentsIn(h.class_id); const n = sts.filter(s => subFor(h.id, s.id)).length; return `<div class="list-item clickable" data-hwsubs="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">${esc(classOf(h.class_id)?.name)} · due ${fmtDate(h.due_date)}</div></div><span class="chip brand">${n}/${sts.length} handed in</span></div>`; }).join("") : `<div class="empty">Nothing due.</div>`}
+        </div>
+      </div>`,
+      mount(el) { $$("[data-sub]", el).forEach(r => r.onclick = () => go("sub", r.dataset.sub)); $$("[data-hwsubs]", el).forEach(r => r.onclick = () => go("hw-subs", r.dataset.hwsubs)); }
+    };
+  },
+
+  async homework() {
+    const lessonOf = id => byId("lessons", id);
+    const row = (h, sts) => { const subs = sts.map(s => subFor(h.id, s.id)).filter(Boolean); const m = subs.filter(isMarked); const a = m.length ? Math.round(mean(m.map(s => s.total_score / s.total_max * 100))) : null;
+      return `<tr><td><b>${esc(h.title)}</b><div class="small muted">${questionsOf(h.id).length} questions · ${fmtMark(hwTotal(h.id))} marks</div></td>
+        <td>${h.completed_offline ? `<span class="chip ok">✓ Done in class</span>` : h.published ? `<span class="chip brand">Assigned</span><div class="small muted">due ${fmtDate(h.due_date)}</div>` : `<span class="chip">Not assigned</span>`}</td>
+        <td>${h.published && !h.completed_offline ? `${subs.length}/${sts.length}` : "—"}</td><td>${a == null ? "—" : a + "%"}</td>
+        <td style="text-align:right;white-space:nowrap">${h.completed_offline ? `<button class="btn-sm" data-undone="${h.id}">Undo</button>` : h.published ? `<button class="btn-sm" data-unassign="${h.id}">Unassign</button> <button class="btn-sm" data-subs="${h.id}">Submissions</button>` : `<button class="btn-sm btn-primary" data-assign="${h.id}">Assign</button> <button class="btn-sm" data-markdone="${h.id}" title="Done in class without the portal — no marks recorded">Done in class</button>`} <button class="btn-sm" data-edit="${h.id}">Edit</button></td></tr>`; };
+    const pick = S.route.id && classOf(S.route.id) ? S.route.id : (D().classes[0]?.id || "");
+    const c = classOf(pick);
+    const hws = c ? D().homeworks.filter(h => h.class_id === c.id) : [];
+    const sts = c ? studentsIn(c.id) : [];
+    const assigned = hws.filter(h => h.published && !h.completed_offline).sort((a, b) => (b.due_date || "").localeCompare(a.due_date || ""));
+    const units = [];
+    hws.slice().sort((a, b) => (lessonOf(a.lesson_id)?.position ?? 9999) - (lessonOf(b.lesson_id)?.position ?? 9999)).forEach(h => {
+      const u = lessonOf(h.lesson_id)?.unit || "Other homework"; let g = units.find(x => x.u === u); if (!g) units.push(g = { u, list: [] }); g.list.push(h); });
+    const head = `<tr><th>Homework</th><th>Status</th><th>Handed in</th><th>Avg</th><th></th></tr>`;
+    return {
+      html: `<div class="pagehead"><div><h1>Homework</h1><div class="muted">Every topic from your tutes is ready with questions and answers. Press <b>Assign</b> when you've taught it.</div></div>
+        <div class="row"><select id="hwCls" style="width:auto">${D().classes.map(x => `<option value="${x.id}" ${x.id === pick ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select><button class="btn-primary" onclick="location.hash='hw-edit/new'">＋ New homework</button></div></div>
+      ${!c ? `<div class="card empty">Create a class first.</div>` : `
+      <div class="card" style="margin-bottom:1rem"><h2>Assigned to ${esc(c.name)} <span class="chip">${assigned.length}</span></h2>
+        ${assigned.length ? `<div class="table-wrap"><table>${head}${assigned.map(h => row(h, sts)).join("")}</table></div>` : `<div class="empty">Nothing assigned yet — pick a topic below.</div>`}</div>
+      <h2 style="margin:1.4rem 0 .6rem">Homework bank by unit</h2>
+      ${units.map(g => { const done = g.list.filter(h => h.published && !h.completed_offline).length, off = g.list.filter(h => h.completed_offline).length; return `<details class="card" style="margin-bottom:.7rem"><summary style="cursor:pointer;font-weight:700">${esc(g.u)} <span class="muted small" style="font-weight:400">· ${g.list.length} sheets${off ? ` · ${off} done in class` : ""} · ${done} assigned</span></summary>
+        <div class="table-wrap" style="margin-top:.6rem"><table>${head}${g.list.map(h => row(h, sts)).join("")}</table></div></details>`; }).join("")}`}`,
+      mount(el) {
+        const sel = $("#hwCls", el); if (sel) sel.onchange = () => go("homework", sel.value);
+        $$("[data-subs]", el).forEach(b => b.onclick = () => go("hw-subs", b.dataset.subs));
+        $$("[data-edit]", el).forEach(b => b.onclick = () => go("hw-edit", b.dataset.edit));
+        $$("[data-assign]", el).forEach(b => b.onclick = () => { const h = hwOf(b.dataset.assign); const def = c?.next_session_date && c.next_session_date > todayStr() ? c.next_session_date : addDays(7);
+          modal(`Assign “${h.title}”`, `<p class="muted" style="margin-top:0">${esc(c.name)} will see this homework and can hand it in.</p><label>Due date</label><input type="date" name="due" required value="${def}">
+            ${h.lesson_id ? `<div class="check-list"><label><input type="checkbox" name="taught" checked> Mark “${esc(byId("lessons", h.lesson_id)?.title || "")}” as taught in Class progress</label></div>` : ""}`, { submit: "Assign", onSubmit: async fd => { await api.updateHomework(h.id, { published: true, due_date: fd.get("due") });
+              if (fd.get("taught") && h.lesson_id) { const l = byId("lessons", h.lesson_id); await api.saveLessons(l.class_id, [{ id: l.id, position: l.position, unit: l.unit, title: l.title, status: "done", percent: 100 }]); } await refresh(); render(); toast("Homework assigned"); } }); });
+        const setLesson = async (h, status) => { const l = h.lesson_id && byId("lessons", h.lesson_id); if (l) await api.saveLessons(l.class_id, [{ id: l.id, position: l.position, unit: l.unit, title: l.title, status, percent: status === "done" ? 100 : 0 }]); };
+        $$("[data-markdone]", el).forEach(b => b.onclick = async () => { const h = hwOf(b.dataset.markdone); await api.updateHomework(h.id, { published: true, completed_offline: true }); await setLesson(h, "done"); await refresh(); render(); toast("Marked as done in class"); });
+        $$("[data-undone]", el).forEach(b => b.onclick = async () => { const h = hwOf(b.dataset.undone); await api.updateHomework(h.id, { published: false, completed_offline: false }); await refresh(); render(); toast("Moved back to the bank"); });
+        $$("[data-unassign]", el).forEach(b => b.onclick = () => { const h = hwOf(b.dataset.unassign); confirmBox(`Unassign “${h.title}”?`, "It will be hidden from the student and parent. Any work already handed in is kept.", async () => { await api.updateHomework(h.id, { published: false }); await refresh(); render(); toast("Unassigned"); }, "Unassign"); });
+      }
+    };
+  },
+
+  async "hw-edit"(id) {
+    const isNew = !id || id === "new";
+    const h = isNew ? { class_id: D().classes[0]?.id, title: "", instructions: "", due_date: addDays(7), published: true } : hwOf(id);
+    if (!h) return { html: `<div class="card empty">Not found</div>` };
+    const qs = isNew ? [] : questionsOf(h.id);
+    const schemes = isNew ? [] : await api.getSchemes(h.id);
+    const sc = Object.fromEntries(schemes.map(s => [s.question_id, s]));
+    const qRow = (q = {}, i = 0) => `<div class="qrow" data-qid="${esc(q.id || "")}">
+      <div class="row"><div style="width:90px"><label>Label</label><input name="label" value="${esc(q.label || "Q" + (i + 1))}"></div>
+        <div class="grow"><label>Topic</label><input name="topic" value="${esc(q.topic || "")}" placeholder="e.g. Linear equations" list="topics"></div>
+        <div style="width:90px"><label>Marks</label><input name="max_marks" type="number" min="0.5" step="0.5" value="${esc(q.max_marks ?? 1)}"></div>
+        <button type="button" class="btn-sm btn-danger" data-delq style="margin-top:1.6rem">✕</button></div>
+      <label>Question</label><textarea name="question_text" rows="2" placeholder="The question the student answers (use $...$ for maths)">${esc(q.question_text || "")}</textarea>
+      <label>Final answer</label><input name="final_answer" value="${esc(sc[q.id]?.final_answer || "")}" placeholder="e.g. x = 5">
+      <label>Worked solution / marking scheme <span class="muted">(shown to students after marking; use $...$ for maths, e.g. $\\frac{3}{4}$)</span></label>
+      <textarea name="worked_solution" rows="3" placeholder="Step-by-step solution and where marks are given (M1, A1...)">${esc(sc[q.id]?.worked_solution || "")}</textarea></div>`;
+    const topics = [...new Set(D().questions.map(q => q.topic).filter(Boolean))];
+    const lessons = D().lessons;
+    return {
+      html: `<p><a href="#homework">← Homework</a></p><h1>${isNew ? "New homework" : "Edit homework"}</h1>
+      <form id="hwForm">
+      <div class="card" style="margin-bottom:1rem">
+        <div class="grid g3"><div><label>Class</label>${classSelect("class_id", h.class_id)}</div>
+          <div><label>Title</label><input name="title" required value="${esc(h.title)}"></div>
+          <div><label>Due date</label><input type="date" name="due_date" value="${esc(h.due_date || "")}"></div></div>
+        <label>Instructions</label><textarea name="instructions" rows="2">${esc(h.instructions || "")}</textarea>
+        <div class="grid g2"><div><label>Linked lesson (optional)</label><select name="lesson_id"><option value="">—</option>${lessons.filter(l => l.class_id === h.class_id).map(l => `<option value="${l.id}" ${l.id === h.lesson_id ? "selected" : ""}>${esc(l.title)}</option>`).join("")}</select></div>
+          <div><label>Question paper (PDF) ${h.paper_path ? `<span class="chip ok">uploaded — choose a file to replace</span>` : ""}</label><input type="file" name="paper" accept="application/pdf,image/*"></div></div>
+        <div class="check-list"><label><input type="checkbox" name="published" ${h.published ? "checked" : ""}> Visible to students and parents</label></div>
+      </div>
+      <div class="card"><h2>Questions & marking scheme</h2><p class="muted small" style="margin-top:0">The AI marks each question against this scheme. Answers and worked solutions stay hidden until the student's work is marked.</p>
+        <datalist id="topics">${topics.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+        <div id="qList">${qs.length ? qs.map(qRow).join("") : qRow({}, 0)}</div>
+        <button type="button" id="addQ">＋ Add question</button>
+        <span class="muted small" id="qTotal"></span>
+      </div>
+      <div class="row" style="margin-top:1rem"><button class="btn-primary" type="submit">Save homework</button><a class="btn" href="#homework">Cancel</a>
+        <div class="grow"></div>${isNew ? "" : `<button type="button" class="btn-danger" id="delHw">Delete homework</button>`}</div>
+      </form>`,
+      mount(el) {
+        const list = $("#qList", el);
+        const total = () => { const t = $$("[name=max_marks]", list).reduce((a, i) => a + num(i.value), 0); $("#qTotal", el).textContent = `  ${$$(".qrow", list).length} questions · ${fmtMark(t)} marks total`; };
+        const bindRows = () => { $$("[data-delq]", list).forEach(b => b.onclick = () => { b.closest(".qrow").remove(); total(); }); $$("[name=max_marks]", list).forEach(i => i.oninput = total); };
+        bindRows(); total();
+        $("#addQ", el).onclick = () => { list.insertAdjacentHTML("beforeend", qRow({}, $$(".qrow", list).length)); bindRows(); total(); };
+        const del = $("#delHw", el);
+        if (del) del.onclick = () => confirmBox("Delete homework?", "This also deletes every student's submission and marks for it.", async () => { await api.deleteHomework(h.id); await refresh(); go("homework"); toast("Deleted"); });
+        $("#hwForm", el).onsubmit = async e => {
+          e.preventDefault(); const f = e.target; const btn = f.querySelector("[type=submit]");
+          const questions = $$(".qrow", list).map(r => ({ id: r.dataset.qid || null, label: $("[name=label]", r).value.trim(), topic: $("[name=topic]", r).value.trim(), max_marks: num($("[name=max_marks]", r).value), question_text: $("[name=question_text]", r).value.trim(), final_answer: $("[name=final_answer]", r).value.trim(), worked_solution: $("[name=worked_solution]", r).value.trim() }));
+          if (!questions.length) return toast("Add at least one question", true);
+          if (questions.some(q => !q.label || q.max_marks <= 0)) return toast("Every question needs a label and marks", true);
+          btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Saving…`;
+          try {
+            const hw = { id: isNew ? null : h.id, class_id: f.class_id.value, title: f.title.value.trim(), due_date: f.due_date.value || null, instructions: f.instructions.value.trim(), lesson_id: f.lesson_id.value || null, published: f.published.checked, paper_path: h.paper_path || null };
+            if (isNew) delete hw.id;
+            const paper = f.paper.files[0] || null;
+            await api.saveHomework(hw, questions, paper);
+            await refresh(); toast("Homework saved"); go("homework");
+          } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Save homework"; }
+        };
+      }
+    };
+  },
+
+  async "hw-subs"(id) {
+    const h = hwOf(id); if (!h) return { html: `<div class="card empty">Not found</div>` };
+    const sts = studentsIn(h.class_id);
+    return {
+      html: `<p><a href="#homework/${h.class_id}">← Homework</a></p><div class="pagehead"><div><h1>${esc(h.title)}</h1><div class="muted">${esc(classOf(h.class_id)?.name)} · due ${fmtDate(h.due_date)} · ${fmtMark(hwTotal(h.id))} marks</div></div><button onclick="location.hash='hw-edit/${h.id}'">Edit homework</button></div>
+      <div class="card"><div class="table-wrap"><table><tr><th>Student</th><th>Status</th><th>Handed in</th><th>Score</th><th></th></tr>
+      ${sts.map(s => { const sub = subFor(h.id, s.id); return `<tr><td><b>${esc(s.full_name)}</b></td>
+        <td>${!sub ? (h.due_date < todayStr() ? `<span class="chip bad">Missing</span>` : `<span class="chip">Not yet</span>`) : sub.status === "reviewed" ? `<span class="chip ok">Checked</span>` : sub.status === "marked" ? `<span class="chip brand">Auto-marked</span>` : sub.status === "error" ? `<span class="chip bad">Marking failed</span>` : `<span class="chip warn">Marking…</span>`}</td>
+        <td>${sub ? fmtDate(sub.submitted_at) : "—"}</td><td>${sub && isMarked(sub) ? `${fmtMark(sub.total_score)}/${fmtMark(sub.total_max)} (${pct(sub.total_score, sub.total_max)}%)` : "—"}</td>
+        <td style="text-align:right">${sub ? `<button class="btn-sm" data-sub="${sub.id}">Open</button>` : ""}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No students in this class.</td></tr>`}
+      </table></div></div>`,
+      mount(el) { $$("[data-sub]", el).forEach(b => b.onclick = () => go("sub", b.dataset.sub)); if (D().submissions.some(s => s.homework_id === id && ["submitted", "marking"].includes(s.status))) pollTimer = setTimeout(async () => { await refresh(); if (parseHash().id === id) render(); }, 5000); }
+    };
+  },
+
+  async marking() {
+    const subs = D().submissions.slice().sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
+    const groups = [["Needs manual marking", subs.filter(s => s.status === "error")], ["Auto-marked — waiting for your check", subs.filter(s => s.status === "marked")], ["Being marked", subs.filter(s => ["submitted", "marking"].includes(s.status))], ["Checked", subs.filter(s => s.status === "reviewed").slice(0, 30)]];
+    return {
+      html: `<div class="pagehead"><div><h1>Marking</h1><div class="muted">AI marks every submission against your scheme. Check, adjust and approve here.</div></div></div>
+      ${groups.map(([t, list]) => `<div class="card" style="margin-bottom:1rem"><h2>${esc(t)} <span class="chip">${list.length}</span></h2>
+        ${list.length ? list.map(s => { const st = studentOf(s.student_id), h = hwOf(s.homework_id); return `<div class="list-item clickable" data-sub="${s.id}"><div class="grow"><b>${esc(st?.full_name)}</b> <span class="muted">· ${esc(h?.title)}</span><div class="small muted">Handed in ${fmtDate(s.submitted_at)}</div></div>${isMarked(s) ? hwStatusChip(h, s) : ""}</div>`; }).join("") : `<div class="empty">None</div>`}</div>`).join("")}`,
+      mount(el) { $$("[data-sub]", el).forEach(r => r.onclick = () => go("sub", r.dataset.sub)); }
+    };
+  },
+
+  async sub(id) {
+    const sub = byId("submissions", id); if (!sub) return { html: `<div class="card empty">Not found</div>` };
+    const st = studentOf(sub.student_id), h = hwOf(sub.homework_id), qs = questionsOf(h.id), rs = resultsOf(sub.id);
+    const schemes = await api.getSchemes(h.id); const sc = Object.fromEntries(schemes.map(s => [s.question_id, s]));
+    const busy = ["submitted", "marking"].includes(sub.status);
+    return {
+      html: `<p><a href="#hw-subs/${h.id}">← ${esc(h.title)}</a></p>
+      <div class="pagehead"><div><h1>${esc(st?.full_name)}</h1><div class="muted">${esc(h.title)} · handed in ${fmtDate(sub.submitted_at)}</div></div>
+        <div class="row"><button id="remark" ${busy ? "disabled" : ""}>🤖 ${rs.length ? "Re-run" : "Run"} auto-marking</button><button class="btn-danger" id="delSub" title="Deletes this submission so the student can hand in again">Delete submission</button></div></div>
+      ${busy ? `<div class="notice" style="margin-bottom:1rem"><span class="spinner"></span> Auto-marking in progress — refreshes automatically.</div>` : ""}
+      ${sub.status === "error" ? `<div class="notice bad" style="margin-bottom:1rem"><b>Auto-marking failed:</b> ${esc(sub.error_message || "unknown error")}. You can enter marks yourself below, or re-run.</div>` : ""}
+      <div class="card" style="margin-bottom:1rem"><h2>Student's work</h2>${await filesHtml(sub)}</div>
+      <form id="markForm"><div class="card" style="margin-bottom:1rem"><h2>Marks <span class="muted small" id="tot"></span></h2>
+        <div class="table-wrap"><table><tr><th>Q</th><th>Question &amp; answer</th><th style="width:90px">Marks</th><th style="width:150px">Result</th><th>Comment to student</th></tr>
+        ${qs.map(q => { const r = rs.find(x => x.question_id === q.id) || { marks_awarded: 0, result: "not_attempted", comment: "" }; const s = sc[q.id];
+          return `<tr data-q="${q.id}" data-max="${q.max_marks}"><td><b>${esc(q.label)}</b><div class="small muted">${esc(q.topic || "")}</div></td>
+          <td class="small" style="max-width:320px">${q.question_text ? `<div>${rich(q.question_text)}</div>` : ""}<div style="margin-top:.3rem">Answer: <b>${rich(s?.final_answer || "")}</b></div></td>
+          <td><input type="number" name="m" min="0" max="${q.max_marks}" step="0.5" value="${esc(r.marks_awarded)}"><div class="small muted">of ${fmtMark(q.max_marks)}</div></td>
+          <td><select name="r">${["correct", "partial", "incorrect", "not_attempted"].map(x => `<option value="${x}" ${x === r.result ? "selected" : ""}>${{ correct: "Correct", partial: "Partly correct", incorrect: "Incorrect", not_attempted: "Not attempted" }[x]}</option>`).join("")}</select></td>
+          <td><textarea name="c" rows="2">${esc(r.comment || "")}</textarea></td></tr>`; }).join("")}
+        </table></div></div>
+        <div class="card"><label>Overall feedback</label><textarea name="feedback" rows="3">${esc(sub.overall_feedback || "")}</textarea>
+          <label>Things to improve (one per line — shown on the student's dashboard)</label><textarea name="points" rows="3">${esc((sub.improvement_points || []).join("\n"))}</textarea>
+          <div class="row" style="margin-top:1rem"><button class="btn-primary" type="submit">✓ Save & mark as checked</button><span class="muted small">${sub.status === "reviewed" ? "Already checked — saving updates it." : ""}</span></div></div>
+      </form>`,
+      mount(el) {
+        const form = $("#markForm", el);
+        const tot = () => { const t = $$("tr[data-q]", form).reduce((a, tr) => a + num($("[name=m]", tr).value), 0); $("#tot", el).textContent = `· total ${fmtMark(t)}/${fmtMark(hwTotal(h.id))}`; };
+        $$("tr[data-q]", form).forEach(tr => { const m = $("[name=m]", tr), r = $("[name=r]", tr), max = num(tr.dataset.max);
+          m.oninput = () => { const v = num(m.value); r.value = v >= max ? "correct" : v > 0 ? "partial" : (r.value === "not_attempted" ? "not_attempted" : "incorrect"); tot(); }; });
+        tot();
+        form.onsubmit = async e => {
+          e.preventDefault(); const btn = form.querySelector("[type=submit]"); btn.disabled = true;
+          try {
+            const rows = $$("tr[data-q]", form).map(tr => ({ question_id: tr.dataset.q, marks_awarded: Math.min(num(tr.dataset.max), Math.max(0, num($("[name=m]", tr).value))), result: $("[name=r]", tr).value, comment: $("[name=c]", tr).value.trim() }));
+            const points = form.points.value.split("\n").map(x => x.trim()).filter(Boolean);
+            await api.saveResults(sub.id, rows, form.feedback.value.trim(), points, "reviewed");
+            await refresh(); toast("Saved — marks are visible to the student and parent"); render();
+          } catch (err) { toast(err.message, true); btn.disabled = false; }
+        };
+        $("#remark", el).onclick = async e => { e.currentTarget.disabled = true; try { const p = api.runMarking(sub.id); await sleep(400); await refresh(); render(); await p; await refresh(); if (parseHash().id === id) render(); } catch (err) { toast(err.message, true); await refresh(); render(); } };
+        $("#delSub", el).onclick = () => confirmBox("Delete this submission?", `${st?.full_name}'s uploaded files and marks for “${h.title}” will be deleted, so they can hand in again.`, async () => { await api.deleteSubmission(sub.id); await refresh(); go("hw-subs", h.id); toast("Submission deleted"); });
+        if (busy) pollTimer = setTimeout(async () => { await refresh(); if (parseHash().id === id) render(); }, 4000);
+      }
+    };
+  },
+
+  async people() {
+    const cls = D().classes, sts = D().students.slice().sort((a, b) => a.full_name.localeCompare(b.full_name)), pars = D().parents.slice().sort((a, b) => a.full_name.localeCompare(b.full_name));
+    const parentsOf = sid => pars.filter(p => p.student_ids.includes(sid)).map(p => p.full_name).join(", ");
+    return {
+      html: `<div class="pagehead"><div><h1>Students & parents</h1><div class="muted">Create logins. Each student and parent gets a username + password. One parent login can see several children.</div></div></div>
+      <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Classes</h2><button class="btn-sm" id="addClass">＋ Add class</button></div>
+        ${cls.length ? cls.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b> <span class="muted small">${esc(c.syllabus || "")} · ${studentsIn(c.id).length} students</span></div><button class="btn-sm" data-editclass="${c.id}">Edit</button><button class="btn-sm btn-danger" data-delclass="${c.id}">Delete</button></div>`).join("") : `<div class="empty">No classes yet.</div>`}</div>
+      <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Students (${sts.length})</h2><button class="btn-sm btn-primary" id="addStudent">＋ Add student</button></div>
+        <div class="table-wrap"><table><tr><th>Name</th><th>Class</th><th>Username</th><th>Parent</th><th>Avg</th><th></th></tr>
+        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td>${a == null ? "—" : a + "%"}</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-dash="${s.id}">Dashboard</button> <button class="btn-sm" data-editst="${s.id}">Edit</button> <button class="btn-sm" data-pw="${s.user_id}" data-pwname="${esc(s.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delst="${s.id}">✕</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">No students yet.</td></tr>`}
+        </table></div></div>
+      <div class="card"><div class="row"><h2 class="grow">Parents (${pars.length})</h2><button class="btn-sm btn-primary" id="addParent">＋ Add parent</button></div>
+        <div class="table-wrap"><table><tr><th>Name</th><th>Username</th><th>Children</th><th></th></tr>
+        ${pars.map(p => `<tr><td><b>${esc(p.full_name)}</b></td><td><code>${esc(p.username || "")}</code></td><td>${p.student_ids.map(id => esc(studentOf(id)?.full_name || "")).join(", ") || "—"}</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-kids="${p.id}">Children</button> <button class="btn-sm" data-pw="${p.id}" data-pwname="${esc(p.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delpar="${p.id}">✕</button></td></tr>`).join("") || `<tr><td colspan="4" class="empty">No parents yet.</td></tr>`}
+        </table></div></div>`,
+      mount(el) {
+        const after = async msg => { await refresh(); render(); toast(msg); };
+        const kidChecks = (sel = []) => `<div class="check-list">${sts.map(s => `<label><input type="checkbox" name="kid" value="${s.id}" ${sel.includes(s.id) ? "checked" : ""}> ${esc(s.full_name)} <span class="muted small">${esc(classOf(s.class_id)?.name || "")}</span></label>`).join("") || `<p class="muted">Add students first.</p>`}</div>`;
+        const classForm = (c = {}) => `<label>Class name</label><input name="name" required value="${esc(c.name || "")}" placeholder="Grade 8 — Maths"><label>Syllabus / description</label><input name="syllabus" value="${esc(c.syllabus || "")}" placeholder="UK KS3 · Year 8">`;
+        $("#addClass", el).onclick = () => modal("Add class", classForm(), { onSubmit: async fd => { await api.saveClass({ name: fd.get("name"), syllabus: fd.get("syllabus") }); await after("Class added"); } });
+        $$("[data-editclass]", el).forEach(b => b.onclick = () => { const c = classOf(b.dataset.editclass); modal("Edit class", classForm(c), { onSubmit: async fd => { await api.saveClass({ ...c, name: fd.get("name"), syllabus: fd.get("syllabus") }); await after("Saved"); } }); });
+        $$("[data-delclass]", el).forEach(b => b.onclick = () => confirmBox("Delete class?", "Its lessons and homework will be deleted. Students stay but are left without a class.", async () => { await api.deleteClass(b.dataset.delclass); await after("Class deleted"); }));
+        $("#addStudent", el).onclick = () => modal("Add student", `<label>Full name</label><input name="full_name" required><label>Class</label>${classSelect("class_id", cls[0]?.id, { none: true })}
+          <div class="grid g2"><div><label>Username</label><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" placeholder="e.g. aarav.p"></div><div><label>Password (min 6)</label><input name="password" required minlength="6" value="${Math.random().toString(36).slice(2, 8)}"></div></div>
+          <p class="small muted">Give the student these details. They sign in with the username (no email needed).</p>`,
+          { submit: "Create login", onSubmit: async fd => { await api.createStudent({ full_name: fd.get("full_name").trim(), class_id: fd.get("class_id"), username: fd.get("username").trim(), password: fd.get("password") }); await after("Student added"); } });
+        $$("[data-editst]", el).forEach(b => b.onclick = () => { const s = studentOf(b.dataset.editst); modal("Edit student", `<label>Full name</label><input name="full_name" required value="${esc(s.full_name)}"><label>Class</label>${classSelect("class_id", s.class_id, { none: true })}`, { onSubmit: async fd => { await api.updateStudent({ ...s, full_name: fd.get("full_name").trim(), class_id: fd.get("class_id") }); await after("Saved"); } }); });
+        $$("[data-delst]", el).forEach(b => b.onclick = () => { const s = studentOf(b.dataset.delst); confirmBox(`Delete ${s.full_name}?`, "Their login, submissions and marks will be permanently deleted.", async () => { await api.deleteStudent(s.id); await after("Student deleted"); }); });
+        $$("[data-dash]", el).forEach(b => b.onclick = () => go("student", b.dataset.dash));
+        $$("[data-pw]", el).forEach(b => b.onclick = () => modal(`New password for ${b.dataset.pwname}`, `<label>New password (min 6)</label><input name="pw" required minlength="6" value="${Math.random().toString(36).slice(2, 8)}">`, { submit: "Set password", onSubmit: async fd => { await api.resetPassword(b.dataset.pw, fd.get("pw")); toast("Password changed"); } }));
+        $("#addParent", el).onclick = () => modal("Add parent", `<label>Full name</label><input name="full_name" required>
+          <div class="grid g2"><div><label>Username</label><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" placeholder="e.g. patel.family"></div><div><label>Password (min 6)</label><input name="password" required minlength="6" value="${Math.random().toString(36).slice(2, 8)}"></div></div>
+          <label>Children</label>${kidChecks()}`,
+          { submit: "Create login", onSubmit: async (fd) => { await api.createParent({ full_name: fd.get("full_name").trim(), username: fd.get("username").trim(), password: fd.get("password"), student_ids: fd.getAll("kid") }); await after("Parent added"); } });
+        $$("[data-kids]", el).forEach(b => b.onclick = () => { const p = pars.find(x => x.id === b.dataset.kids); modal(`Children of ${p.full_name}`, kidChecks(p.student_ids), { onSubmit: async fd => { await api.setParentChildren(p.id, fd.getAll("kid")); await after("Saved"); } }); });
+        $$("[data-delpar]", el).forEach(b => b.onclick = () => { const p = pars.find(x => x.id === b.dataset.delpar); confirmBox(`Delete ${p.full_name}'s login?`, "The parent will no longer be able to sign in. Children's records are kept.", async () => { await api.deleteParent(p.id); await after("Parent deleted"); }); });
+      }
+    };
+  },
+
+  async student(id) {
+    const st = studentOf(id); if (!st) return { html: `<div class="card empty">Not found</div>` };
+    return { html: dashboardHtml(st, `<p><a href="#people">← Students & parents</a> <span class="muted small">· This is exactly what ${esc(st.full_name)} and their parent see.</span></p>`),
+      mount(el) { $$("[data-hw]", el).forEach(r => r.onclick = () => { const sub = subFor(r.dataset.hw, st.id); go(sub ? "sub" : "hw-subs", sub ? sub.id : r.dataset.hw); }); } };
+  },
+
+  async syllabus(id) {
+    const cls = D().classes; if (!cls.length) return { html: `<div class="card empty">Add a class first in “Students & parents”.</div>` };
+    const c = classOf(id) || cls[0];
+    const ls = lessonsOf(c.id);
+    const lRow = l => `<tr data-lid="${l.id || ""}"><td style="width:70px"><input name="position" type="number" value="${l.position}"></td><td style="width:140px"><input name="unit" value="${esc(l.unit || "")}"></td><td><input name="title" value="${esc(l.title)}"></td>
+      <td style="width:150px"><select name="status">${[["done", "Done"], ["in_progress", "In progress"], ["upcoming", "Upcoming"]].map(([v, t]) => `<option value="${v}" ${v === l.status ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+      <td style="width:100px"><input name="percent" class="pct-fill" type="number" min="0" max="100" value="${l.status === "done" ? 100 : num(l.percent)}"></td><td><button type="button" class="btn-sm btn-danger" data-dell="${l.id || ""}">✕</button></td></tr>`;
+    return {
+      html: `<div class="pagehead"><div><h1>Syllabus & sessions</h1><div class="muted">What parents see as class progress and the next-session plan.</div></div>
+        <div style="min-width:220px"><select id="clsPick">${cls.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
+      <form id="sessForm" class="card" style="margin-bottom:1rem"><h2>🗓️ Dates & next session — ${esc(c.name)}</h2><p class="small muted" style="margin-top:0">The start and exam dates drive the pace & exam forecast that parents see.</p>
+        <div class="grid g2"><div><label>Classes started on</label><input type="date" name="start_date" value="${esc(c.start_date || "")}"></div><div><label>Exam date</label><input type="date" name="exam_date" value="${esc(c.exam_date || "")}"></div></div>
+        <div class="grid g2"><div><label>Next session date</label><input type="date" name="next_session_date" value="${esc(c.next_session_date || "")}"></div><div><label>Current focus</label><input name="current_focus" value="${esc(c.current_focus || "")}" placeholder="e.g. Solving linear equations"></div></div>
+        <label>What we'll cover next session</label><textarea name="next_session_plan" rows="3">${esc(c.next_session_plan || "")}</textarea>
+        <button class="btn-primary" type="submit" style="margin-top:.8rem">Save session plan</button></form>
+      <form id="lessForm" class="card"><div class="row"><h2 class="grow">📚 Lessons · ${classProgress(c.id)}% covered</h2><button type="button" class="btn-sm" id="addL">＋ Add lesson</button></div>
+        <div class="table-wrap"><table><tr><th>#</th><th>Unit</th><th>Lesson</th><th>Status</th><th>%</th><th></th></tr><tbody id="lBody">${ls.map(lRow).join("")}</tbody></table></div>
+        ${ls.length ? "" : `<p class="muted">No lessons yet — add the topics of your syllabus.</p>`}
+        <button class="btn-primary" type="submit" style="margin-top:.8rem">Save lessons</button></form>`,
+      mount(el) {
+        $("#clsPick", el).onchange = e => go("syllabus", e.target.value);
+        $("#sessForm", el).onsubmit = async e => { e.preventDefault(); const f = e.target; try { await api.saveClass({ ...c, start_date: f.start_date.value || null, exam_date: f.exam_date.value || null, next_session_date: f.next_session_date.value || null, current_focus: f.current_focus.value.trim(), next_session_plan: f.next_session_plan.value.trim() }); await refresh(); toast("Session plan saved"); render(); } catch (err) { toast(err.message, true); } };
+        const body = $("#lBody", el);
+        const paint = i => { const v = Math.max(0, Math.min(100, num(i.value))); const col = v >= 75 ? "#bfe8cf" : v >= 40 ? "#ffe2a8" : "#f8c9c9"; const ink = v >= 75 ? "#145c33" : v >= 40 ? "#7a4a00" : "#8a1f1f";
+          i.style.background = v > 0 ? `linear-gradient(90deg, ${col} ${v}%, #fff ${v}%)` : "#fff"; i.style.color = v > 0 ? ink : "var(--muted)"; };
+        const bindRows = () => {
+          $$("[name=percent]", body).forEach(i => { paint(i); i.oninput = () => { paint(i); const v = num(i.value), st = i.closest("tr").querySelector("[name=status]"); st.value = v >= 100 ? "done" : v > 0 ? "in_progress" : "upcoming"; }; });
+          $$("[data-dell]", body).forEach(b => b.onclick = () => { const lid = b.dataset.dell; if (!lid) return b.closest("tr").remove(); confirmBox("Delete lesson?", "Remove this lesson from the syllabus?", async () => { await api.deleteLesson(lid); await refresh(); render(); }); });
+          $$("[name=status]", body).forEach(s => s.onchange = () => { const p = s.closest("tr").querySelector("[name=percent]"); if (s.value === "done") p.value = 100; if (s.value === "upcoming") p.value = 0; paint(p); });
+        };
+        bindRows();
+        $("#addL", el).onclick = () => { body.insertAdjacentHTML("beforeend", lRow({ position: $$("tr", body).length, unit: "", title: "", status: "upcoming", percent: 0 })); bindRows(); $$("tr", body).pop().querySelector("[name=title]").focus(); };
+        $("#lessForm", el).onsubmit = async e => {
+          e.preventDefault();
+          const rows = $$("tr", body).map(tr => { const st = $("[name=status]", tr).value; return { id: tr.dataset.lid || newId(), position: num($("[name=position]", tr).value), unit: $("[name=unit]", tr).value.trim(), title: $("[name=title]", tr).value.trim(), status: st, percent: st === "done" ? 100 : st === "upcoming" ? 0 : Math.min(100, Math.max(0, num($("[name=percent]", tr).value))) }; }).filter(r => r.title);
+          try { await api.saveLessons(c.id, rows); await refresh(); toast("Lessons saved"); render(); } catch (err) { toast(err.message, true); }
+        };
+      }
+    };
+  },
+};
+
+/* ================================================================= BOOT */
+async function boot() {
+  if (LIVE) {
+    await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"; s.onload = res; s.onerror = () => rej(new Error("Could not load Supabase library")); document.head.appendChild(s); });
+    api = makeLiveBackend();
+  } else {
+    api = makeDemoBackend();
+  }
+  try { S.user = await api.session(); if (S.user) await refresh(); } catch (e) { console.warn(e); S.user = null; }
+  render();
+  window.addEventListener("load", () => { const m = $("#main"); if (m) renderMath(m); });
+}
+boot().catch(e => { $("#root").innerHTML = `<div class="login-wrap"><div class="card notice bad">Could not start: ${esc(e.message)}</div></div>`; });
+})();
+</script>
+</body>
+</html>

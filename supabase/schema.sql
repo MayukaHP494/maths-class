@@ -1,0 +1,264 @@
+-- =====================================================================
+--  Class Portal — database schema for Supabase
+--  Run this whole file once in Supabase → SQL Editor → New query → Run
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- Tables ----------------------------------------------------
+
+create table if not exists public.profiles (
+  id          uuid primary key references auth.users on delete cascade,
+  role        text not null check (role in ('tutor','parent','student')),
+  full_name   text not null,
+  username    text unique,
+  created_at  timestamptz default now()
+);
+
+create table if not exists public.classes (
+  id                 uuid primary key default gen_random_uuid(),
+  name               text not null,
+  syllabus           text,
+  current_focus      text,
+  next_session_date  date,
+  next_session_plan  text,
+  created_at         timestamptz default now()
+);
+
+create table if not exists public.students (
+  id          uuid primary key default gen_random_uuid(),
+  full_name   text not null,
+  class_id    uuid references public.classes on delete set null,
+  user_id     uuid unique references auth.users on delete set null,
+  notes       text,
+  created_at  timestamptz default now()
+);
+
+create table if not exists public.parent_students (
+  parent_id   uuid references auth.users on delete cascade,
+  student_id  uuid references public.students on delete cascade,
+  primary key (parent_id, student_id)
+);
+
+create table if not exists public.lessons (
+  id            uuid primary key default gen_random_uuid(),
+  class_id      uuid not null references public.classes on delete cascade,
+  position      int  not null default 0,
+  unit          text,
+  title         text not null,
+  status        text not null default 'upcoming' check (status in ('done','in_progress','upcoming')),
+  percent       int  not null default 0 check (percent between 0 and 100),
+  created_at    timestamptz default now()
+);
+
+create table if not exists public.homeworks (
+  id            uuid primary key default gen_random_uuid(),
+  class_id      uuid not null references public.classes on delete cascade,
+  lesson_id     uuid references public.lessons on delete set null,
+  title         text not null,
+  instructions  text,
+  due_date      date,
+  paper_path    text,
+  published     boolean not null default true,
+  created_at    timestamptz default now()
+);
+
+create table if not exists public.homework_questions (
+  id           uuid primary key default gen_random_uuid(),
+  homework_id  uuid not null references public.homeworks on delete cascade,
+  position     int not null default 0,
+  label        text not null,
+  topic        text,
+  max_marks    numeric not null default 1,
+  question_text text
+);
+alter table public.homework_questions add column if not exists question_text text;
+alter table public.classes add column if not exists start_date date;
+alter table public.classes add column if not exists exam_date date;
+alter table public.homeworks add column if not exists completed_offline boolean not null default false;
+
+-- Answers + worked solutions live in their own table so students only
+-- see them AFTER their homework has been marked.
+create table if not exists public.question_schemes (
+  question_id      uuid primary key references public.homework_questions on delete cascade,
+  homework_id      uuid not null references public.homeworks on delete cascade,
+  final_answer     text,
+  worked_solution  text
+);
+
+create table if not exists public.submissions (
+  id                  uuid primary key default gen_random_uuid(),
+  homework_id         uuid not null references public.homeworks on delete cascade,
+  student_id          uuid not null references public.students on delete cascade,
+  file_paths          text[] not null default '{}',
+  status              text not null default 'submitted'
+                      check (status in ('submitted','marking','marked','reviewed','error')),
+  total_score         numeric,
+  total_max           numeric,
+  overall_feedback    text,
+  improvement_points  text[] default '{}',
+  error_message       text,
+  submitted_at        timestamptz default now(),
+  marked_at           timestamptz,
+  unique (homework_id, student_id)
+);
+
+create table if not exists public.question_results (
+  submission_id  uuid references public.submissions on delete cascade,
+  question_id    uuid references public.homework_questions on delete cascade,
+  marks_awarded  numeric not null default 0,
+  result         text not null check (result in ('correct','partial','incorrect','not_attempted')),
+  comment        text,
+  primary key (submission_id, question_id)
+);
+
+-- ---------- Helper functions (used by the security rules) -------------
+
+create or replace function public.is_tutor() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'tutor');
+$$;
+
+-- Students the signed-in person may see: themselves (student login)
+-- or their children (parent login).
+create or replace function public.my_student_ids() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select id from students where user_id = auth.uid()
+  union
+  select student_id from parent_students where parent_id = auth.uid();
+$$;
+
+create or replace function public.my_class_ids() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select distinct class_id from students
+  where id in (select public.my_student_ids()) and class_id is not null;
+$$;
+
+-- ---------- Row Level Security ---------------------------------------
+
+alter table public.profiles           enable row level security;
+alter table public.classes            enable row level security;
+alter table public.students           enable row level security;
+alter table public.parent_students    enable row level security;
+alter table public.lessons            enable row level security;
+alter table public.homeworks          enable row level security;
+alter table public.homework_questions enable row level security;
+alter table public.question_schemes   enable row level security;
+alter table public.submissions        enable row level security;
+alter table public.question_results   enable row level security;
+
+-- profiles
+drop policy if exists "profiles read"  on public.profiles;
+drop policy if exists "profiles tutor" on public.profiles;
+create policy "profiles read"  on public.profiles for select using (id = auth.uid() or public.is_tutor());
+create policy "profiles tutor" on public.profiles for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- classes
+drop policy if exists "classes read"  on public.classes;
+drop policy if exists "classes tutor" on public.classes;
+create policy "classes read"  on public.classes for select using (public.is_tutor() or id in (select public.my_class_ids()));
+create policy "classes tutor" on public.classes for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- students
+drop policy if exists "students read"  on public.students;
+drop policy if exists "students tutor" on public.students;
+create policy "students read"  on public.students for select using (public.is_tutor() or id in (select public.my_student_ids()));
+create policy "students tutor" on public.students for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- parent_students
+drop policy if exists "links read"  on public.parent_students;
+drop policy if exists "links tutor" on public.parent_students;
+create policy "links read"  on public.parent_students for select using (public.is_tutor() or parent_id = auth.uid());
+create policy "links tutor" on public.parent_students for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- lessons
+drop policy if exists "lessons read"  on public.lessons;
+drop policy if exists "lessons tutor" on public.lessons;
+create policy "lessons read"  on public.lessons for select using (public.is_tutor() or class_id in (select public.my_class_ids()));
+create policy "lessons tutor" on public.lessons for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- homeworks
+drop policy if exists "hw read"  on public.homeworks;
+drop policy if exists "hw tutor" on public.homeworks;
+create policy "hw read"  on public.homeworks for select
+  using (public.is_tutor() or (published and class_id in (select public.my_class_ids())));
+create policy "hw tutor" on public.homeworks for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- homework_questions (labels / topics / marks only — no answers)
+drop policy if exists "q read"  on public.homework_questions;
+drop policy if exists "q tutor" on public.homework_questions;
+create policy "q read"  on public.homework_questions for select
+  using (public.is_tutor() or homework_id in (
+    select id from public.homeworks where published and class_id in (select public.my_class_ids())));
+create policy "q tutor" on public.homework_questions for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- question_schemes: visible only after that child's work is marked
+drop policy if exists "scheme read"  on public.question_schemes;
+drop policy if exists "scheme tutor" on public.question_schemes;
+create policy "scheme read" on public.question_schemes for select
+  using (public.is_tutor() or exists (
+    select 1 from public.homeworks h
+    where h.id = question_schemes.homework_id and h.published and h.completed_offline
+      and h.class_id in (select public.my_class_ids())) or exists (
+    select 1 from public.submissions s
+    where s.homework_id = question_schemes.homework_id
+      and s.student_id in (select public.my_student_ids())
+      and s.status in ('marked','reviewed')));
+create policy "scheme tutor" on public.question_schemes for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- submissions
+drop policy if exists "sub read"   on public.submissions;
+drop policy if exists "sub insert" on public.submissions;
+drop policy if exists "sub tutor"  on public.submissions;
+create policy "sub read" on public.submissions for select
+  using (public.is_tutor() or student_id in (select public.my_student_ids()));
+create policy "sub insert" on public.submissions for insert
+  with check (student_id in (select public.my_student_ids())
+              and status = 'submitted' and total_score is null);
+create policy "sub tutor" on public.submissions for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- question_results
+drop policy if exists "res read"  on public.question_results;
+drop policy if exists "res tutor" on public.question_results;
+create policy "res read" on public.question_results for select
+  using (public.is_tutor() or submission_id in (
+    select id from public.submissions where student_id in (select public.my_student_ids())));
+create policy "res tutor" on public.question_results for all using (public.is_tutor()) with check (public.is_tutor());
+
+
+-- ---------- Access for the website (signed-in users) ----------------
+-- Row Level Security above decides which rows each person can see.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant execute on all functions in schema public to authenticated, service_role;
+
+-- ---------- File storage ---------------------------------------------
+-- papers/<homework_id>/<file>                 question papers (tutor uploads)
+-- submissions/<student_id>/<homework_id>/<f>  students' answer scans
+
+insert into storage.buckets (id, name, public)
+values ('papers', 'papers', false), ('submissions', 'submissions', false)
+on conflict (id) do nothing;
+
+drop policy if exists "papers read"   on storage.objects;
+drop policy if exists "papers tutor"  on storage.objects;
+drop policy if exists "subs read"     on storage.objects;
+drop policy if exists "subs upload"   on storage.objects;
+drop policy if exists "subs tutor"    on storage.objects;
+
+create policy "papers read" on storage.objects for select to authenticated
+  using (bucket_id = 'papers' and (public.is_tutor() or (storage.foldername(name))[1] in (
+    select id::text from public.homeworks where published and class_id in (select public.my_class_ids()))));
+create policy "papers tutor" on storage.objects for all to authenticated
+  using (bucket_id = 'papers' and public.is_tutor())
+  with check (bucket_id = 'papers' and public.is_tutor());
+
+create policy "subs read" on storage.objects for select to authenticated
+  using (bucket_id = 'submissions' and (public.is_tutor() or (storage.foldername(name))[1] in (
+    select id::text from public.students where id in (select public.my_student_ids()))));
+create policy "subs upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'submissions' and (storage.foldername(name))[1] in (
+    select id::text from public.students where id in (select public.my_student_ids())));
+create policy "subs tutor" on storage.objects for all to authenticated
+  using (bucket_id = 'submissions' and public.is_tutor())
+  with check (bucket_id = 'submissions' and public.is_tutor());
