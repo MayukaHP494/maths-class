@@ -640,7 +640,7 @@ function studentStats(sid) {
 function hwStatusChip(h, sub) {
   if (!sub && h.completed_offline) return `<span class="chip ok">✓ Done in class</span>`;
   if (!sub) return h.due_date && h.due_date < todayStr() ? `<span class="chip bad">Overdue</span>` : `<span class="chip brand">To do</span>`;
-  if (sub.status === "submitted" || sub.status === "marking") return CONFIG.AI_MARKING ? `<span class="chip warn">Marking…</span>` : `<span class="chip brand">Handed in · waiting for marks</span>`;
+  if (sub.status === "submitted" || sub.status === "marking") return CONFIG.AI_MARKING ? `<span class="chip warn">Marking…</span>` : `<span class="chip brand">Handed in · waiting for review</span>`;
   if (sub.status === "error") return `<span class="chip">Waiting for teacher</span>`;
   const p = pct(sub.total_score, sub.total_max);
   return `<span class="chip ${level(p)}">${fmtMark(sub.total_score)}/${fmtMark(sub.total_max)} · ${p}%</span>`;
@@ -937,7 +937,7 @@ const FAMILY_VIEWS = {
           ${sc[q.id] ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><b>${rich(sc[q.id].final_answer || "—")}</b>${sc[q.id].worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(sc[q.id].worked_solution)}</div>` : ""}</div>` : ""}</div>`).join("")}</div>`;
     } else if (!sub) {
       body = qList + `<div class="card"><h2>📤 Hand in your work</h2>
-        <p class="muted" style="margin-top:0">Do the homework on paper, then upload a PDF scan or clear photos of every page (in order). As soon as you hand in, you'll see the answers to every question here, and ${esc(CONFIG.TUTOR_NAME)} will mark your work.</p>
+        <p class="muted" style="margin-top:0">Do the homework on paper, then upload a PDF scan or clear photos of every page (in order). As soon as you hand in, you'll see the answers to every question here, and ${esc(CONFIG.TUTOR_NAME)} will review it.</p>
         <div class="drop" id="drop"><div style="font-size:2rem">📄</div><p><b>Choose files</b> or drag them here</p>
           <input type="file" id="files" accept="application/pdf,image/*" multiple style="max-width:320px;margin:auto"></div>
         <div id="fileList" class="small" style="margin:.8rem 0"></div>
@@ -945,7 +945,7 @@ const FAMILY_VIEWS = {
         ${curRole() === "parent" ? `<p class="small muted">You're submitting for <b>${esc(st.full_name)}</b>.</p>` : ""}</div>`;
     } else if (!CONFIG.AI_MARKING && sub.status === "submitted") {
       const schemes = await api.getSchemes(h.id); const sc = Object.fromEntries(schemes.map(x => [x.question_id, x]));
-      body = `<div class="notice ok" style="margin-bottom:1rem">✓ Handed in on ${fmtDate(sub.submitted_at)}. ${esc(CONFIG.TUTOR_NAME)} will mark it and your marks will appear here. Meanwhile, check your work against the answers below.</div>
+      body = `<div class="notice ok" style="margin-bottom:1rem">✓ Handed in on ${fmtDate(sub.submitted_at)}. ${esc(CONFIG.TUTOR_NAME)} will review it, and your results will appear here. Meanwhile, check your work against the answers below.</div>
         <div class="card" style="margin-bottom:1rem"><h2>Your uploaded work</h2>${await filesHtml(sub)}</div>
         <div class="card"><h2>✅ Answers — marking scheme</h2>${qs.map(q => `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div><span class="chip">${fmtMark(q.max_marks)} mark${num(q.max_marks) === 1 ? "" : "s"}</span></div>
           ${sc[q.id] ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><b>${rich(sc[q.id].final_answer || "—")}</b>${sc[q.id].worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(sc[q.id].worked_solution)}</div>` : ""}</div>` : ""}</div>`).join("")}</div>`;
