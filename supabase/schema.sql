@@ -75,6 +75,8 @@ create table if not exists public.homework_questions (
 alter table public.homework_questions add column if not exists question_text text;
 alter table public.classes add column if not exists start_date date;
 alter table public.classes add column if not exists exam_date date;
+alter table public.classes add column if not exists join_code text unique default upper(substr(md5(random()::text), 1, 6));
+alter table public.students add column if not exists parent_code text unique default upper(substr(md5(random()::text), 1, 6));
 alter table public.homeworks add column if not exists completed_offline boolean not null default false;
 
 -- Answers + worked solutions live in their own table so students only

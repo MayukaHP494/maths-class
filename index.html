@@ -199,6 +199,7 @@ const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : null;
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const num = v => { const n = Number(v); return isNaN(n) ? 0 : n; };
 const fmtMark = v => { const n = num(v); return Number.isInteger(n) ? String(n) : n.toFixed(1); };
+const newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
@@ -227,7 +228,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v7", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v8", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -295,13 +296,30 @@ function makeDemoBackend() {
     },
     async fileUrl(bucket, path) { return blobs[path] || null; },
 
-    async saveClass(c) { const i = db.classes.findIndex(x => x.id === c.id); if (i >= 0) db.classes[i] = { ...db.classes[i], ...c }; else db.classes.push({ id: newId(), ...c }); save(); },
+    async saveClass(c) { const i = db.classes.findIndex(x => x.id === c.id); if (i >= 0) db.classes[i] = { ...db.classes[i], ...c }; else db.classes.push({ id: newId(), join_code: newCode(), ...c }); save(); },
     async deleteClass(id) { db.classes = db.classes.filter(c => c.id !== id); db.students.forEach(s => { if (s.class_id === id) s.class_id = null; }); db.lessons = db.lessons.filter(l => l.class_id !== id); db.homeworks = db.homeworks.filter(h => h.class_id !== id); save(); },
     async createStudent({ full_name, class_id, username, password }) {
       username = username.trim().toLowerCase();
       if (db.accounts.some(a => a.username === username)) throw new Error("That username is already taken.");
       const a = { id: newId(), username, password, role: "student", full_name }; db.accounts.push(a);
-      db.students.push({ id: newId(), full_name, class_id: class_id || null, user_id: a.id }); save();
+      db.students.push({ id: newId(), parent_code: newCode(), full_name, class_id: class_id || null, user_id: a.id }); save();
+    },
+    async setParentCode(sid, code) { db.students.find(x => x.id === sid).parent_code = code; save(); },
+    async signUp({ role, full_name, username, password, code }) {
+      username = username.trim().toLowerCase(); const codes = code.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+      if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new Error("Username must be 3–30 letters, numbers, dots, dashes or underscores.");
+      if (password.length < 6) throw new Error("Password must be at least 6 characters.");
+      if (db.accounts.some(a => a.username === username)) throw new Error("That username is already taken — please choose another.");
+      if (role === "student") {
+        const c = db.classes.find(x => x.join_code === codes[0]); if (!c) throw new Error("That class code isn't right. Please check it with your tutor.");
+        const a = { id: newId(), username, password, role, full_name }; db.accounts.push(a);
+        db.students.push({ id: newId(), parent_code: newCode(), full_name, class_id: c.id, user_id: a.id });
+      } else {
+        const kids = db.students.filter(x => codes.includes(x.parent_code)); if (!kids.length || kids.length !== new Set(codes).size) throw new Error("One of those parent codes isn't right. Please check it with your tutor.");
+        const a = { id: newId(), username, password, role: "parent", full_name }; db.accounts.push(a);
+        kids.forEach(k => db.links.push({ parent_id: a.id, student_id: k.id }));
+      }
+      save();
     },
     async updateStudent(s) { const x = db.students.find(y => y.id === s.id); Object.assign(x, { full_name: s.full_name, class_id: s.class_id || null }); const a = acc(x.user_id); if (a) a.full_name = s.full_name; save(); },
     async deleteStudent(id) { const s = db.students.find(x => x.id === id); db.accounts = db.accounts.filter(a => a.id !== s.user_id); db.students = db.students.filter(x => x.id !== id); db.links = db.links.filter(l => l.student_id !== id); const subIds = db.submissions.filter(x => x.student_id === id).map(x => x.id); db.submissions = db.submissions.filter(x => x.student_id !== id); db.results = db.results.filter(r => !subIds.includes(r.submission_id)); save(); },
@@ -409,7 +427,7 @@ function seedDemo() {
   for (const [key, name, syl, next, when, su, sn] of defs) {
     const units = BANK[key] || [];
     const first = units[0]?.topics[0]?.title || "";
-    const cls = { id: newId(), name, syllabus: syl, start_date: "2026-10-26", exam_date: "2027-07-01", current_focus: `Number — ${first}`, next_session_date: next,
+    const cls = { id: newId(), join_code: newCode(), name, syllabus: syl, start_date: "2026-10-26", exam_date: "2027-07-01", current_focus: `Number — ${first}`, next_session_date: next,
       next_session_plan: `Class time: ${when}.\nNext: ${first} — notes, worked examples and the IXL skill examples from the tute.` };
     db.classes.push(cls);
     let pos = 0;
@@ -433,7 +451,7 @@ function seedDemo() {
     const nextL = ls[doneUpTo];
     if (nextL) { cls.current_focus = `${nextL.unit} — ${nextL.title}`; cls.next_session_plan = `Class time: ${when}.\nNext: ${nextL.title} — notes, worked examples and the IXL skill examples from the tute.`; }
     const st = A(su, "student", sn);
-    const s = { id: newId(), full_name: sn, class_id: cls.id, user_id: st.id }; db.students.push(s);
+    const s = { id: newId(), parent_code: newCode(), full_name: sn, class_id: cls.id, user_id: st.id }; db.students.push(s);
     db.links.push({ parent_id: parent.id, student_id: s.id });
   }
   return db;
@@ -486,6 +504,12 @@ function makeLiveBackend() {
     async saveClass(c) { chk(await sb.from("classes").upsert(c.id ? c : { ...c, id: newId() })); },
     async deleteClass(id) { chk(await sb.from("classes").delete().eq("id", id)); },
     async createStudent(p) { await fn("admin-users", { action: "create_student", ...p }); },
+    async setParentCode(sid, code) { chk(await sb.from("students").update({ parent_code: code }).eq("id", sid)); },
+    async signUp(p) {
+      const { data, error } = await sb.functions.invoke("self-signup", { body: p });
+      if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {} throw new Error(msg); }
+      if (data && data.error) throw new Error(data.error);
+    },
     async updateStudent(s) { chk(await sb.from("students").update({ full_name: s.full_name, class_id: s.class_id || null }).eq("id", s.id)); if (s.user_id) await sb.from("profiles").update({ full_name: s.full_name }).eq("id", s.user_id); },
     async deleteStudent(id) { await fn("admin-users", { action: "delete_student", student_id: id }); },
     async createParent(p) { await fn("admin-users", { action: "create_parent", ...p }); },
@@ -744,6 +768,7 @@ function renderLogin() {
         <div class="err" id="loginErr"></div>
         <button class="btn-primary" style="width:100%;justify-content:center;margin-top:1rem" type="submit">Sign in</button>
       </form>
+      <p style="text-align:center;margin:1.1rem 0 0" class="small">New student or parent? <button class="btn-link" id="toSignup"><b>Create an account</b></button></p>
     </div></div>
     ${api.mode === "demo" ? `<div class="card" style="margin-top:1rem">
       <h3>Demo mode — try a login</h3>
@@ -752,10 +777,50 @@ function renderLogin() {
     </div>` : ""}
   </div></div>`;
   $$("[data-fill]").forEach(b => b.onclick = () => { const [u, p] = b.dataset.fill.split("|"); $("#u").value = u; $("#p").value = p; });
+  $("#toSignup").onclick = renderSignup;
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; $("#loginErr").textContent = "";
     try { S.user = await api.login($("#u").value, $("#p").value); await refresh(); location.hash = ""; render(); }
     catch (err) { $("#loginErr").textContent = err.message; btn.disabled = false; }
+  };
+}
+
+function renderSignup() {
+  $("#root").innerHTML = `
+  <div class="login-wrap"><div class="login">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="login-hero" style="padding:1.1rem"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div>
+      <div style="padding:1.4rem 1.8rem 1.8rem">
+      <h1>Create an account</h1>
+      <form id="suForm">
+        <label>I am a</label>
+        <div class="row" style="gap:.5rem"><label class="btn" style="margin:0;color:var(--ink)"><input type="radio" name="role" value="student" checked style="width:auto"> Student</label><label class="btn" style="margin:0;color:var(--ink)"><input type="radio" name="role" value="parent" style="width:auto"> Parent</label></div>
+        <label for="su_name">Full name</label><input id="su_name" name="full_name" autocomplete="name" required>
+        <label for="su_user">Choose a username</label><input id="su_user" name="username" autocomplete="username" required pattern="[A-Za-z0-9._\\-]{3,30}" placeholder="e.g. sara.p">
+        <label for="su_pw">Choose a password <span class="muted">(at least 6 characters)</span></label><input id="su_pw" name="password" type="password" autocomplete="new-password" required minlength="6">
+        <label for="su_pw2">Type the password again</label><input id="su_pw2" type="password" autocomplete="new-password" required minlength="6">
+        <label for="su_code" id="codeLbl">Class code from your tutor</label><input id="su_code" name="code" required autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em" placeholder="e.g. K7Q2XB">
+        <div class="small muted" id="codeHelp">Your tutor gives each class a 6-letter code.</div>
+        <div class="err" id="suErr"></div>
+        <button class="btn-primary" style="width:100%;justify-content:center;margin-top:1rem" type="submit">Create account</button>
+      </form>
+      <p style="text-align:center;margin:1.1rem 0 0" class="small">Already have an account? <button class="btn-link" id="toLogin"><b>Sign in</b></button></p>
+    </div></div>
+  </div></div>`;
+  const f = $("#suForm");
+  const sync = () => { const parent = f.role.value === "parent";
+    $("#codeLbl").textContent = parent ? "Parent code(s) from your tutor" : "Class code from your tutor";
+    $("#codeHelp").textContent = parent ? "Each child has a 6-letter parent code. For more than one child, enter all their codes separated by spaces." : "Your tutor gives each class a 6-letter code."; };
+  $$("[name=role]", f).forEach(r => r.onchange = sync);
+  $("#toLogin").onclick = renderLogin;
+  f.onsubmit = async e => {
+    e.preventDefault(); $("#suErr").textContent = "";
+    if (f.password.value !== $("#su_pw2").value) { $("#suErr").textContent = "The two passwords don't match."; return; }
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "Creating your account…";
+    try {
+      await api.signUp({ role: f.role.value, full_name: f.full_name.value.trim(), username: f.username.value.trim(), password: f.password.value, code: f.code.value.trim() });
+      S.user = await api.login(f.username.value, f.password.value); await refresh(); location.hash = ""; render(); toast("Welcome! Your account is ready.");
+    } catch (err) { $("#suErr").textContent = err.message; btn.disabled = false; btn.textContent = "Create account"; }
   };
 }
 
@@ -1074,7 +1139,7 @@ const TUTOR_VIEWS = {
     const reviewOf = cid => D().submissions.filter(s => hwOf(s.homework_id)?.class_id === cid && (["marked", "error"].includes(s.status) || (!CONFIG.AI_MARKING && s.status === "submitted")));
     return {
       html: `<div class="pagehead"><div><h1>Hello, ${esc(S.user.full_name)} 👋</h1><div class="muted">Your classes. Open one to see its lessons, students and homework.</div></div>
-        <button class="btn-primary" onclick="location.hash='hw-edit/new'">＋ New homework</button></div>
+        <div class="row"><button id="newClass">＋ New class</button><button class="btn-primary" onclick="location.hash='hw-edit/new'">＋ New homework</button></div></div>
       ${api.mode === "demo" ? `<div class="notice warn" style="margin-bottom:1rem"><b>Demo mode.</b> Your real classes, syllabus and homework bank are loaded, with placeholder students. Changes are saved only in this browser.</div>` : ""}
       <div class="grid g${Math.min(3, Math.max(1, cls.length))}">
         ${cls.map(c => { const sts = studentsIn(c.id); const avgs = sts.map(s => studentStats(s.id).avg).filter(x => x != null); const a = avgs.length ? Math.round(mean(avgs)) : null; const cp = classProgress(c.id); const p = paceOf(c); const rv = reviewOf(c.id).length;
@@ -1086,9 +1151,15 @@ const TUTOR_VIEWS = {
           <div class="row" style="justify-content:space-between;margin-top:.7rem"><span>Average homework score</span><b>${a == null ? "—" : a + "%"}</b></div>${bar(a)}
           <div class="row small" style="margin-top:.8rem;gap:.4rem">${rv ? `<span class="chip warn">${rv} to mark</span>` : `<span class="chip ok">Nothing to mark</span>`}<span class="chip brand">${due} homework due</span>${p ? `<span class="chip">Forecast ${Math.round(p.projectedPct)}% by exam</span>` : ""}</div>
           <p class="small" style="margin:.7rem 0 0"><b>Next class:</b> ${fmtDate(c.next_session_date)} — ${esc(c.current_focus || "")}</p>
-          <p style="margin:.6rem 0 0"><b style="color:var(--brand)">Open class →</b></p></div>`; }).join("") || `<div class="card empty">Add a class in “Students & parents”.</div>`}
+          <div class="row" style="justify-content:space-between;margin-top:.6rem"><b style="color:var(--brand)">Open class →</b><span class="small muted">Class code <code style="font-weight:700;color:var(--navy);letter-spacing:.1em">${esc(c.join_code || "—")}</code></span></div></div>`; }).join("") || `<div class="card empty">Add a class in “Students & parents”.</div>`}
       </div>`,
-      mount(el) { $$("[data-class]", el).forEach(r => r.onclick = () => go("class", r.dataset.class)); }
+      mount(el) {
+        $$("[data-class]", el).forEach(r => r.onclick = () => go("class", r.dataset.class));
+        $("#newClass", el).onclick = () => modal("New class", `<label>Class name</label><input name="name" required placeholder="e.g. IXL Grade 07 UK"><label>Syllabus / description</label><input name="syllabus" placeholder="e.g. UK KS3 · Year 7 (IXL skill plan)">
+          <div class="grid g2"><div><label>Classes started on</label><input type="date" name="start_date" value="${todayStr()}"></div><div><label>Exam date</label><input type="date" name="exam_date"></div></div>
+          <p class="small muted">The class gets its own join code, so students can sign up straight into it. Add lessons in Syllabus & sessions.</p>`,
+          { submit: "Create class", onSubmit: async fd => { await api.saveClass({ name: fd.get("name").trim(), syllabus: fd.get("syllabus").trim(), start_date: fd.get("start_date") || null, exam_date: fd.get("exam_date") || null }); await refresh(); render(); toast("Class created"); } });
+      }
     };
   },
 
@@ -1110,6 +1181,11 @@ const TUTOR_VIEWS = {
           ${upcoming.length ? upcoming.map(h => { const n = sts.filter(s => subFor(h.id, s.id)).length; return `<div class="list-item clickable" data-hwsubs="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">due ${fmtDate(h.due_date)}</div></div><span class="chip brand">${n}/${sts.length} handed in</span></div>`; }).join("") : `<div class="empty">Nothing due. <a href="#homework/${c.id}">Assign homework →</a></div>`}
         </div>
       </div>
+      <div class="card" style="margin-bottom:1rem"><h2>🔑 Sign-up codes</h2>
+        <p class="small muted" style="margin-top:0">Share these so families can create their own logins on the sign-in page (“Create an account”). Without a code, nobody can sign up.</p>
+        <div class="list-item"><div class="grow"><b>Class code</b> <span class="small muted">— a new student uses this to join ${esc(c.name)}</span></div><code style="font-size:1.15rem;font-weight:800;letter-spacing:.15em;color:var(--navy)">${esc(c.join_code || "—")}</code><button class="btn-sm" data-copy="${esc(c.join_code || "")}">Copy</button><button class="btn-sm" id="newJoin">New code</button></div>
+        ${sts.map(st => `<div class="list-item"><div class="grow"><b>Parent code for ${esc(st.full_name)}</b> <span class="small muted">— a parent uses this to see this child</span></div><code style="font-size:1.15rem;font-weight:800;letter-spacing:.15em;color:var(--navy)">${esc(st.parent_code || "—")}</code><button class="btn-sm" data-copy="${esc(st.parent_code || "")}">Copy</button><button class="btn-sm" data-newpc="${st.id}">New code</button></div>`).join("")}
+      </div>
       <h2 style="margin:1.6rem 0 .2rem;font-size:1.35rem">👩‍🎓 Student dashboard</h2><p class="muted" style="margin-top:0">Exactly what the student and parent see.</p>
       ${tabs}
       ${sts.map((st, i) => `<div class="stu-dash" data-sdash="${st.id}" ${i ? 'style="display:none"' : ""}>${dashboardHtml(st, "", true)}</div>`).join("") || `<div class="card empty">No students in this class yet. <a href="#people">Add a student →</a></div>`}
@@ -1117,6 +1193,9 @@ const TUTOR_VIEWS = {
       mount(el) {
         $$("[data-sub]", el).forEach(r => r.onclick = () => go("sub", r.dataset.sub));
         $$("[data-hwsubs]", el).forEach(r => r.onclick = () => go("hw-subs", r.dataset.hwsubs));
+        $$("[data-copy]", el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Code copied"); } catch { toast("Copy didn't work — please type the code", true); } });
+        $("#newJoin", el).onclick = () => confirmBox("Make a new class code?", "The old code will stop working for new sign-ups. Existing accounts are not affected.", async () => { await api.saveClass({ ...c, join_code: newCode() }); await refresh(); render(); toast("New class code made"); }, "Make new code");
+        $$("[data-newpc]", el).forEach(b => b.onclick = () => confirmBox("Make a new parent code?", "The old code will stop working for new sign-ups. Parents already linked keep access.", async () => { await api.setParentCode(b.dataset.newpc, newCode()); await refresh(); render(); toast("New parent code made"); }, "Make new code"));
         $$("[data-stab]", el).forEach(b => b.onclick = () => { $$("[data-stab]", el).forEach(x => x.classList.toggle("on", x === b)); $$("[data-sdash]", el).forEach(d => d.style.display = d.dataset.sdash === b.dataset.stab ? "" : "none"); });
         $$("[data-sdash] [data-hw]", el).forEach(r => r.onclick = () => { const sid = r.closest("[data-sdash]").dataset.sdash; const sub = subFor(r.dataset.hw, sid); go(sub ? "sub" : "hw-subs", sub ? sub.id : r.dataset.hw); });
       }
@@ -1326,12 +1405,12 @@ const TUTOR_VIEWS = {
     const cls = D().classes, sts = D().students.slice().sort((a, b) => a.full_name.localeCompare(b.full_name)), pars = D().parents.slice().sort((a, b) => a.full_name.localeCompare(b.full_name));
     const parentsOf = sid => pars.filter(p => p.student_ids.includes(sid)).map(p => p.full_name).join(", ");
     return {
-      html: `<div class="pagehead"><div><h1>Students & parents</h1><div class="muted">Create logins. Each student and parent gets a username + password. One parent login can see several children.</div></div></div>
+      html: `<div class="pagehead"><div><h1>Students & parents</h1><div class="muted">Create logins here, or let families sign up themselves with the class code (students) or parent codes (parents). One parent login can see several children.</div></div></div>
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Classes</h2><button class="btn-sm" id="addClass">＋ Add class</button></div>
-        ${cls.length ? cls.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b> <span class="muted small">${esc(c.syllabus || "")} · ${studentsIn(c.id).length} students</span></div><button class="btn-sm" data-editclass="${c.id}">Edit</button><button class="btn-sm btn-danger" data-delclass="${c.id}">Delete</button></div>`).join("") : `<div class="empty">No classes yet.</div>`}</div>
+        ${cls.length ? cls.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b> <span class="muted small">${esc(c.syllabus || "")} · ${studentsIn(c.id).length} students · class code <code style="font-weight:700;letter-spacing:.1em">${esc(c.join_code || "—")}</code></span></div><button class="btn-sm" data-editclass="${c.id}">Edit</button><button class="btn-sm btn-danger" data-delclass="${c.id}">Delete</button></div>`).join("") : `<div class="empty">No classes yet.</div>`}</div>
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Students (${sts.length})</h2><button class="btn-sm btn-primary" id="addStudent">＋ Add student</button></div>
-        <div class="table-wrap"><table><tr><th>Name</th><th>Class</th><th>Username</th><th>Parent</th><th>Avg</th><th></th></tr>
-        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td>${a == null ? "—" : a + "%"}</td>
+        <div class="table-wrap"><table><tr><th>Name</th><th>Class</th><th>Username</th><th>Parent</th><th>Parent code</th><th>Avg</th><th></th></tr>
+        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td><code style="font-weight:700;letter-spacing:.1em">${esc(s.parent_code || "—")}</code></td><td>${a == null ? "—" : a + "%"}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-dash="${s.id}">Dashboard</button> <button class="btn-sm" data-editst="${s.id}">Edit</button> <button class="btn-sm" data-pw="${s.user_id}" data-pwname="${esc(s.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delst="${s.id}">✕</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">No students yet.</td></tr>`}
         </table></div></div>
       <div class="card"><div class="row"><h2 class="grow">Parents (${pars.length})</h2><button class="btn-sm btn-primary" id="addParent">＋ Add parent</button></div>
