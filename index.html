@@ -852,7 +852,7 @@ function familySummary() {
       <div class="row" style="justify-content:space-between;margin-top:.5rem"><span class="small">Syllabus covered</span><b>${cp}%</b></div>${bar(cp, "")}
       <div class="row small" style="justify-content:space-between;margin-top:.5rem"><span>Average score: <b>${st.avg == null ? "—" : st.avg + "%"}</b></span><span>${over ? `<span class="chip bad">${over} overdue</span>` : todo ? `<span class="chip brand">${todo} to do</span>` : `<span class="chip ok">All done</span>`}</span></div>
       ${p ? `<div class="small muted" style="margin-top:.4rem">Forecast by exam: <b>${Math.round(p.projectedPct)}%</b> of the syllabus</div>` : ""}
-      <div class="small muted" style="margin-top:.3rem">Next class: ${fmtDate(c?.next_session_date)}</div></div>`; }).join("")}</div>
+      <div class="small muted" style="margin-top:.3rem">Next class: ${fmtDate(sessionInfo(c).date)}</div></div>`; }).join("")}</div>
     <p class="small muted" style="margin:.7rem 0 0">Tap a child to see their full details below.</p></div>`;
 }
 function bindChildBar(el) { $$("[data-child]", el).forEach(b => b.onclick = () => { S.childId = b.dataset.child; lsSet("cp-child", S.childId); render(); }); }
@@ -893,8 +893,8 @@ function dashboardHtml(st, backLink, noPace) {
     </div>
     <div class="card"><h2>📚 In class</h2>
       ${cls ? `<div class="row" style="justify-content:space-between"><span>Syllabus progress</span><b>${cp}%</b></div>${bar(cp, "")}
-      <p><span class="muted small">Now learning</span><br><b>${esc(cur?.title || cls.current_focus || "—")}</b></p>
-      <div class="notice"><b>Next session${cls.next_session_date ? " · " + fmtDate(cls.next_session_date) : ""}</b><br>${nl2br(cls.next_session_plan || "To be announced.")}</div>
+      <p><span class="muted small">Now learning</span><br><b>${esc(cur?.title || sessionInfo(cls).focus || "—")}</b></p>
+      <div class="notice"><b>Next session${sessionInfo(cls).date ? " · " + fmtDate(sessionInfo(cls).date) : ""}</b><br>${nl2br(sessionInfo(cls).plan || "To be announced.")}</div>
       <p style="margin-bottom:0"><a href="#progress">See all lessons →</a></p>` : `<div class="empty">Not in a class yet.</div>`}
     </div>
   </div>`;
@@ -1011,6 +1011,21 @@ const FAMILY_VIEWS = {
 
 const dayMs = 864e5;
 const parseD = d => new Date(d + "T00:00:00");
+// Next session, worked out live: the date rolls forward a week at a time once it has passed,
+// and the topic follows the first lesson that isn't marked as taught yet.
+function sessionInfo(c) {
+  if (!c) return { date: null, plan: "", focus: "", next: null };
+  let date = c.next_session_date || null;
+  if (date) { const t = todayStr(); let d = parseD(date), guard = 0;
+    while (date < t && guard++ < 200) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7); date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; } }
+  const ls = lessonsOf(c.id);
+  const next = ls.find(l => l.status === "in_progress") || ls.find(l => l.status === "upcoming") || null;
+  const AUTO = / — notes, worked examples and the IXL skill examples from the tute\.$/m;
+  let plan = c.next_session_plan || "";
+  if (next && AUTO.test(plan)) plan = plan.replace(/^Next: .*$/m, `Next: ${next.title} — notes, worked examples and the IXL skill examples from the tute.`);
+  const focus = next ? `${next.unit ? next.unit + " — " : ""}${next.title}` : (c.current_focus || "");
+  return { date, plan, focus, next };
+}
 function paceOf(cls) {
   const ls = lessonsOf(cls.id);
   if (!cls.start_date || !cls.exam_date || !ls.length) return null;
@@ -1085,7 +1100,7 @@ function progressHtml(cls) {
   <div class="grid g3" style="margin-bottom:1rem">
     <div class="card kpi"><div class="l">Syllabus covered</div><div class="v">${cp}%</div>${bar(cp, "")}</div>
     <div class="card kpi"><div class="l">Topics completed</div><div class="v">${done}<span class="muted" style="font-size:1rem"> / ${ls.length}</span></div><div class="small muted">Now: ${esc(cur?.title || cls.current_focus || "—")}</div></div>
-    <div class="card kpi"><div class="l">Next session</div><div class="v" style="font-size:1.3rem">${fmtDate(cls.next_session_date)}</div><div class="small muted">Coming up: ${esc(next?.title || "—")}</div></div>
+    <div class="card kpi"><div class="l">Next session</div><div class="v" style="font-size:1.3rem">${fmtDate(sessionInfo(cls).date)}</div><div class="small muted">Coming up: ${esc(next?.title || "—")}</div></div>
   </div>
   ${paceCard(cls, curRole() === "parent" ? "your child" : curRole() === "student" ? "you" : "the student")}
   <div class="grid g2" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
@@ -1096,8 +1111,8 @@ function progressHtml(cls) {
         return `<details class="card" style="margin-bottom:.7rem" ${active ? "open" : ""}><summary style="cursor:pointer;font-weight:700">${esc(g.u)} <span class="muted small" style="font-weight:400">· ${g.list.length} topics</span></summary>${g.list.map(lessonRow).join("")}</details>`; }).join("")}
     </div>
     <div class="card" style="align-self:start"><h2>🗓️ Next session plan</h2>
-      <div class="notice"><b>${fmtDate(cls.next_session_date)}</b><br>${nl2br(cls.next_session_plan || "To be announced.")}</div>
-      ${cls.current_focus ? `<p><span class="muted small">Current focus</span><br><b>${esc(cls.current_focus)}</b></p>` : ""}
+      <div class="notice"><b>${fmtDate(sessionInfo(cls).date)}</b><br>${nl2br(sessionInfo(cls).plan || "To be announced.")}</div>
+      ${sessionInfo(cls).focus ? `<p><span class="muted small">Current focus</span><br><b>${esc(sessionInfo(cls).focus)}</b></p>` : ""}
     </div>
   </div>`;
 }
@@ -1160,7 +1175,7 @@ const TUTOR_VIEWS = {
           <div class="row" style="justify-content:space-between;margin-top:.8rem"><span>Syllabus covered</span><b>${cp}%</b></div>${bar(cp, "")}
           <div class="row" style="justify-content:space-between;margin-top:.7rem"><span>Average homework score</span><b>${a == null ? "—" : a + "%"}</b></div>${bar(a)}
           <div class="row small" style="margin-top:.8rem;gap:.4rem">${rv ? `<span class="chip warn">${rv} to mark</span>` : `<span class="chip ok">Nothing to mark</span>`}<span class="chip brand">${due} homework due</span>${p ? `<span class="chip">Forecast ${Math.round(p.projectedPct)}% by exam</span>` : ""}</div>
-          <p class="small" style="margin:.7rem 0 0"><b>Next class:</b> ${fmtDate(c.next_session_date)} — ${esc(c.current_focus || "")}</p>
+          <p class="small" style="margin:.7rem 0 0"><b>Next class:</b> ${fmtDate(sessionInfo(c).date)} — ${esc(sessionInfo(c).focus)}</p>
           <div class="row" style="justify-content:space-between;margin-top:.6rem"><b style="color:var(--brand)">Open class →</b><span class="small muted">Class code <code style="font-weight:700;color:var(--navy);letter-spacing:.1em">${esc(c.join_code || "—")}</code></span></div></div>`; }).join("") || `<div class="card empty">Add a class in “Students & parents”.</div>`}
       </div>`,
       mount(el) {
@@ -1181,7 +1196,7 @@ const TUTOR_VIEWS = {
     const tabs = sts.length > 1 ? `<div class="childbar">${sts.map((x, i) => `<button data-stab="${x.id}" class="${i === 0 ? "on" : ""}">${esc(x.full_name)}</button>`).join("")}</div>` : "";
     return {
       html: `<p><a href="#overview">← All classes</a></p>
-      <div class="pagehead"><div><h1>${esc(c.name)}</h1><div class="muted">${sts.map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")} · next class ${fmtDate(c.next_session_date)}</div></div>
+      <div class="pagehead"><div><h1>${esc(c.name)}</h1><div class="muted">${sts.map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")} · next class ${fmtDate(sessionInfo(c).date)}</div></div>
         <div class="row"><button id="viewStudent">👁 View as student</button><button id="viewParent">👁 View as parent</button><a class="btn" href="#homework/${c.id}">📝 Homework</a><a class="btn" href="#syllabus/${c.id}">📚 Edit syllabus & session</a></div></div>
       <div class="grid g2" style="margin-bottom:1rem">
         <div class="card"><h2>✅ Waiting for you to mark <span class="chip">${review.length}</span></h2>
@@ -1266,7 +1281,7 @@ const TUTOR_VIEWS = {
         };
         $$("[data-subs]", el).forEach(b => b.onclick = () => go("hw-subs", b.dataset.subs));
         $$("[data-edit]", el).forEach(b => b.onclick = () => go("hw-edit", b.dataset.edit));
-        $$("[data-assign]", el).forEach(b => b.onclick = () => { const h = hwOf(b.dataset.assign); const def = c?.next_session_date && c.next_session_date > todayStr() ? c.next_session_date : addDays(7);
+        $$("[data-assign]", el).forEach(b => b.onclick = () => { const h = hwOf(b.dataset.assign); const sd = sessionInfo(c).date; const def = sd && sd > todayStr() ? sd : addDays(7);
           modal(`Assign “${h.title}”`, `<p class="muted" style="margin-top:0">${esc(c.name)} will see this homework and can hand it in.</p><label>Due date</label><input type="date" name="due" required value="${def}">
             ${h.lesson_id ? `<div class="check-list"><label><input type="checkbox" name="taught" checked> Mark “${esc(byId("lessons", h.lesson_id)?.title || "")}” as taught in Class progress</label></div>` : ""}`, { submit: "Assign", onSubmit: async fd => { await api.updateHomework(h.id, { published: true, due_date: fd.get("due") });
               if (fd.get("taught") && h.lesson_id) { const l = byId("lessons", h.lesson_id); await api.saveLessons(l.class_id, [{ id: l.id, position: l.position, unit: l.unit, title: l.title, status: "done", percent: 100 }]); } await refresh(); render(); toast("Homework assigned"); } }); });
@@ -1479,8 +1494,8 @@ const TUTOR_VIEWS = {
         <div style="min-width:220px"><select id="clsPick">${cls.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
       <form id="sessForm" class="card" style="margin-bottom:1rem"><h2>🗓️ Dates & next session — ${esc(c.name)}</h2><p class="small muted" style="margin-top:0">The start and exam dates drive the pace & exam forecast that parents see.</p>
         <div class="grid g2"><div><label>Classes started on</label><input type="date" name="start_date" value="${esc(c.start_date || "")}"></div><div><label>Exam date</label><input type="date" name="exam_date" value="${esc(c.exam_date || "")}"></div></div>
-        <div class="grid g2"><div><label>Next session date</label><input type="date" name="next_session_date" value="${esc(c.next_session_date || "")}"></div><div><label>Current focus</label><input name="current_focus" value="${esc(c.current_focus || "")}" placeholder="e.g. Solving linear equations"></div></div>
-        <label>What we'll cover next session</label><textarea name="next_session_plan" rows="3">${esc(c.next_session_plan || "")}</textarea>
+        <div class="grid g2"><div><label>Next session date</label><input type="date" name="next_session_date" value="${esc(sessionInfo(c).date || "")}"></div><div><label>Current focus</label><input name="current_focus" value="${esc(sessionInfo(c).focus || "")}" placeholder="e.g. Solving linear equations"></div></div>
+        <label>What we'll cover next session</label><textarea name="next_session_plan" rows="3">${esc(sessionInfo(c).plan || "")}</textarea>
         <button class="btn-primary" type="submit" style="margin-top:.8rem">Save session plan</button></form>
       <form id="lessForm" class="card"><div class="row"><h2 class="grow">📚 Lessons · ${classProgress(c.id)}% covered</h2><button type="button" class="btn-sm" id="addL">＋ Add lesson</button></div>
         <div class="table-wrap"><table><tr><th>#</th><th>Unit</th><th>Lesson</th><th>Status</th><th>%</th><th></th></tr><tbody id="lBody">${ls.map(lRow).join("")}</tbody></table></div>
