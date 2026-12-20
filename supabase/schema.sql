@@ -277,3 +277,11 @@ create policy "answers read" on storage.objects for select to authenticated
 create policy "answers tutor" on storage.objects for all to authenticated
   using (bucket_id = 'answers' and public.is_tutor())
   with check (bucket_id = 'answers' and public.is_tutor());
+
+-- Online status: each signed-in student/parent page calls touch_last_seen() about once a minute
+alter table public.profiles add column if not exists last_seen timestamptz;
+create or replace function public.touch_last_seen(offline boolean default false) returns void
+language sql volatile security definer set search_path = public as $$
+  update profiles set last_seen = case when offline then now() - interval '3 minutes' else now() end where id = auth.uid();
+$$;
+grant execute on function public.touch_last_seen(boolean) to authenticated;

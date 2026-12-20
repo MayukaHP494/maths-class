@@ -110,6 +110,12 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .stu-pick .sp-name{font-weight:800;color:var(--navy);font-size:1.05rem}
 .stu-pick .sp-meta{font-size:.85rem;color:var(--muted)}
 .stu-pick .sp-tags{display:flex;gap:.3rem;flex-wrap:wrap}
+.pres{display:inline-flex;align-items:center;gap:.35em;font-size:.8rem;color:var(--muted);white-space:nowrap}
+.pdot{width:9px;height:9px;border-radius:50%;background:#c3c9d6;display:inline-block}
+.pdot.on{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.22);animation:pulse 2s infinite}
+.ptxt.on{color:#15803d;font-weight:700}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(34,197,94,.05)}}
+#onlineNow{display:inline-flex;align-items:center;gap:.45em;background:rgba(255,255,255,.16);color:#fff;border-radius:99px;padding:.25em .75em;font-size:.82rem;font-weight:700}
 .pct-fill{font-weight:700}
 .qrow{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin-bottom:.7rem;background:#fcfcfe}
 .lesson{display:grid;grid-template-columns:28px 1fr 140px;gap:.8rem;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--line)}
@@ -271,6 +277,8 @@ function makeDemoBackend() {
     },
     async session() { return me; },
     async logout() { me = null; lsSet(SESSION, null); },
+    async heartbeat(off) { const a = me && acc(me.id); if (a) { a.last_seen = new Date(Date.now() - (off ? 3 * 60000 : 0)).toISOString(); save(); } },
+    async presence() { const out = {}; db.accounts.forEach(a => { if (a.last_seen) out[a.id] = a.last_seen; }); return out; },
     resetDemo() { db = seedDemo(); save(); },
 
     async loadAll() {
@@ -493,6 +501,8 @@ function makeLiveBackend() {
     },
     async session() { const { data } = await sb.auth.getSession(); if (!data.session) return null; try { return await loadProfile(data.session.user); } catch { await sb.auth.signOut(); return null; } },
     async logout() { await sb.auth.signOut(); me = null; },
+    async heartbeat(off) { await sb.rpc("touch_last_seen", { offline: !!off }); },
+    async presence() { const { data } = await sb.from("profiles").select("id, last_seen"); const out = {}; (data || []).forEach(r => { if (r.last_seen) out[r.id] = r.last_seen; }); return out; },
 
     async loadAll() {
       const q = t => sb.from(t).select("*");
@@ -613,6 +623,44 @@ const lessonValue = l => l.status === "done" ? 100 : l.status === "upcoming" ? 0
 const classProgress = cid => { const ls = lessonsOf(cid); return ls.length ? Math.round(mean(ls.map(lessonValue))) : 0; };
 const hwTotal = hwId => { const q = questionsOf(hwId); return q.length ? q.reduce((a, x) => a + num(x.max_marks), 0) : num(hwOf(hwId)?.total_marks); };
 
+S.presence = {};
+const ONLINE_MS = 2.5 * 60 * 1000;
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 5) return "just now"; if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24); return d === 1 ? "yesterday" : d < 7 ? `${d} days ago` : fmtDate(iso.slice(0, 10));
+}
+const isOnline = uid => { const t = uid && S.presence[uid]; return !!t && Date.now() - new Date(t).getTime() < ONLINE_MS; };
+const presTag = uid => `<span class="pres" data-pres="${esc(uid || "")}"></span>`;
+function paintPresence(root = document) {
+  $$("[data-pres]", root).forEach(el => {
+    const uid = el.dataset.pres, t = uid && S.presence[uid];
+    if (!uid) { el.innerHTML = ""; return; }
+    if (isOnline(uid)) el.innerHTML = `<span class="pdot on"></span><span class="ptxt on">Online now</span>`;
+    else el.innerHTML = `<span class="pdot"></span><span class="ptxt">${t ? "Last seen " + ago(t) : "Not signed in yet"}</span>`;
+  });
+  const hdr = $("#onlineNow");
+  if (hdr && S.data) {
+    const people = [...D().students.filter(x => !x.is_test).map(x => ({ uid: x.user_id, name: x.full_name })), ...(D().parents || []).map(p => ({ uid: p.id, name: p.full_name + " (parent)" }))].filter(x => isOnline(x.uid));
+    hdr.style.display = people.length ? "" : "none";
+    hdr.innerHTML = `<span class="pdot on"></span>${people.length} online`;
+    hdr.title = people.map(x => x.name).join(", ");
+  }
+}
+let presTimer = null, beatTimer = null;
+function startPresence() {
+  clearInterval(presTimer); clearInterval(beatTimer);
+  if (!S.user) return;
+  if (S.user.role === "tutor") {
+    const pull = async () => { try { S.presence = await api.presence(); paintPresence(); } catch {} };
+    pull(); presTimer = setInterval(pull, 30000);
+  } else {
+    const beat = () => { if (document.visibilityState === "visible") api.heartbeat().catch(() => {}); };
+    beat(); beatTimer = setInterval(beat, 60000);
+    document.addEventListener("visibilitychange", beat);
+  }
+}
 const curRole = () => S.preview ? S.preview.role : S.user?.role;
 function myChildren() {
   if (!S.user) return [];
@@ -744,6 +792,7 @@ async function render() {
       <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="3" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><div class="bn"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div></div>
       ${api.mode === "demo" ? `<span class="chip warn" title="Sample data — connect Supabase to go live">Demo mode</span>` : ""}
       <div class="grow"></div>
+      ${S.user.role === "tutor" ? `<span id="onlineNow" style="display:none"></span>` : ""}
       <div class="who small"><b>${esc(S.preview ? S.preview.label : S.user.full_name)}</b> <span class="muted">· ${esc({ tutor: "Tutor", parent: "Parent", student: "Student" }[role])}${S.preview ? " (preview)" : ""}</span></div>
       <button class="btn-sm" id="logout">Sign out</button>
     </header>
@@ -759,7 +808,7 @@ async function render() {
     root.querySelector("header.top").after(bar);
     $("#exitPreview").onclick = () => { const cid = S.preview.classId; S.preview = null; go("class", cid); };
   }
-  $("#logout").onclick = async () => { S.preview = null; await api.logout(); S.user = null; S.data = null; location.hash = ""; renderLogin(); };
+  $("#logout").onclick = async () => { S.preview = null; clearInterval(presTimer); clearInterval(beatTimer); if (S.user && S.user.role !== "tutor") await api.heartbeat(true).catch(() => {}); await api.logout(); S.user = null; S.data = null; location.hash = ""; renderLogin(); };
   const rd = $("#resetDemo"); if (rd) rd.onclick = async () => { api.resetDemo(); await refresh(); toast("Demo data reset"); render(); };
 
   const views = role === "tutor" ? TUTOR_VIEWS : FAMILY_VIEWS;
@@ -769,6 +818,7 @@ async function render() {
     const out = await v(S.route.id);
     main.innerHTML = out.html;
     out.mount && out.mount(main);
+    paintPresence();
     renderMath(main);
   } catch (e) { console.error(e); main.innerHTML = `<div class="notice bad">Something went wrong: ${esc(e.message)}</div>`; }
 }
@@ -804,7 +854,7 @@ function renderLogin() {
   $("#toSignup").onclick = renderSignup;
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; $("#loginErr").textContent = "";
-    try { S.user = await api.login($("#u").value, $("#p").value); await refresh(); location.hash = ""; render(); }
+    try { S.user = await api.login($("#u").value, $("#p").value); await refresh(); location.hash = ""; render(); startPresence(); }
     catch (err) { $("#loginErr").textContent = err.message; btn.disabled = false; }
   };
 }
@@ -843,7 +893,7 @@ function renderSignup() {
     const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "Creating your account…";
     try {
       await api.signUp({ role: f.role.value, full_name: f.full_name.value.trim(), username: f.username.value.trim(), password: f.password.value, code: f.code.value.trim() });
-      S.user = await api.login(f.username.value, f.password.value); await refresh(); location.hash = ""; render(); toast("Welcome! Your account is ready.");
+      S.user = await api.login(f.username.value, f.password.value); await refresh(); location.hash = ""; render(); startPresence(); toast("Welcome! Your account is ready.");
     } catch (err) { $("#suErr").textContent = err.message; btn.disabled = false; btn.textContent = "Create account"; }
   };
 }
@@ -1191,7 +1241,8 @@ const TUTOR_VIEWS = {
           const due = D().homeworks.filter(h => h.class_id === c.id && h.published && !h.completed_offline && h.due_date && h.due_date >= todayStr()).length;
           return `<div class="card clickable" data-class="${c.id}" style="cursor:pointer">
           <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)}</h2>${p ? (p.status === "behind" ? `<span class="chip warn">Behind plan</span>` : p.status === "ahead" ? `<span class="chip ok">Ahead of plan</span>` : `<span class="chip ok">On track</span>`) : ""}</div>
-          <div class="muted small">${sts.map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")}</div>
+          <div class="muted small">${esc(c.syllabus || "")}</div>
+          <div style="margin-top:.5rem;display:flex;flex-direction:column;gap:.2rem">${sts.map(x => `<div class="row" style="gap:.5rem;justify-content:space-between"><span><b>${esc(x.full_name)}</b></span>${presTag(x.user_id)}</div>`).join("") || `<span class="small muted">No students yet</span>`}</div>
           <div class="row" style="justify-content:space-between;margin-top:.8rem"><span>Syllabus covered</span><b>${cp}%</b></div>${bar(cp, "")}
           <div class="row" style="justify-content:space-between;margin-top:.7rem"><span>Average homework score</span><b>${a == null ? "—" : a + "%"}</b></div>${bar(a)}
           <div class="row small" style="margin-top:.8rem;gap:.4rem">${rv ? `<span class="chip warn">${rv} to mark</span>` : `<span class="chip ok">Nothing to mark</span>`}<span class="chip brand">${due} homework due</span>${p ? `<span class="chip">Forecast ${Math.round(p.projectedPct)}% by exam</span>` : ""}</div>
@@ -1218,6 +1269,7 @@ const TUTOR_VIEWS = {
       const toMark = D().submissions.filter(sb => sb.student_id === x.id && (["marked", "error"].includes(sb.status) || (!CONFIG.AI_MARKING && sb.status === "submitted"))).length;
       return `<button type="button" data-stab="${x.id}" class="${x.id === selId ? "on" : ""}">
         <span class="sp-name">${esc(x.full_name)} ${x.is_test ? TEST_CHIP : ""}</span>
+        ${presTag(x.user_id)}
         <span class="sp-meta">Average <b>${t.avg == null ? "—" : t.avg + "%"}</b> · ${t.subs.length}/${t.hws.length} handed in</span>
         <span class="sp-tags">${toMark ? `<span class="chip warn">${toMark} to mark</span>` : ""}${t.overdue.length ? `<span class="chip bad">${t.overdue.length} overdue</span>` : ""}${!toMark && !t.overdue.length ? `<span class="chip ok">All up to date</span>` : ""}</span>
       </button>`; }).join("")}</div>`;
@@ -1494,13 +1546,13 @@ const TUTOR_VIEWS = {
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Classes</h2><button class="btn-sm" id="addClass">＋ Add class</button></div>
         ${cls.length ? cls.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b> <span class="muted small">${esc(c.syllabus || "")} · ${studentsIn(c.id).length} students · class code <code style="font-weight:700;letter-spacing:.1em">${esc(c.join_code || "—")}</code></span></div><button class="btn-sm" data-editclass="${c.id}">Edit</button><button class="btn-sm btn-danger" data-delclass="${c.id}">Delete</button></div>`).join("") : `<div class="empty">No classes yet.</div>`}</div>
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Students (${sts.length})</h2><button class="btn-sm btn-primary" id="addStudent">＋ Add student</button></div>
-        <div class="table-wrap"><table><tr><th>Name</th><th>Class</th><th>Username</th><th>Parent</th><th>Parent code</th><th>Avg</th><th></th></tr>
-        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b> ${s.is_test ? TEST_CHIP : ""}</td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td><code style="font-weight:700;letter-spacing:.1em">${esc(s.parent_code || "—")}</code></td><td>${a == null ? "—" : a + "%"}</td>
+        <div class="table-wrap"><table><tr><th>Name</th><th>Status</th><th>Class</th><th>Username</th><th>Parent</th><th>Parent code</th><th>Avg</th><th></th></tr>
+        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b> ${s.is_test ? TEST_CHIP : ""}</td><td>${presTag(s.user_id)}</td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td><code style="font-weight:700;letter-spacing:.1em">${esc(s.parent_code || "—")}</code></td><td>${a == null ? "—" : a + "%"}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-dash="${s.id}">Dashboard</button> <button class="btn-sm" data-editst="${s.id}">Edit</button> <button class="btn-sm" data-pw="${s.user_id}" data-pwname="${esc(s.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delst="${s.id}">✕</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">No students yet.</td></tr>`}
         </table></div></div>
       <div class="card"><div class="row"><h2 class="grow">Parents (${pars.length})</h2><button class="btn-sm btn-primary" id="addParent">＋ Add parent</button></div>
-        <div class="table-wrap"><table><tr><th>Name</th><th>Username</th><th>Children</th><th></th></tr>
-        ${pars.map(p => `<tr><td><b>${esc(p.full_name)}</b></td><td><code>${esc(p.username || "")}</code></td><td>${p.student_ids.map(id => esc(studentOf(id)?.full_name || "")).join(", ") || "—"}</td>
+        <div class="table-wrap"><table><tr><th>Name</th><th>Status</th><th>Username</th><th>Children</th><th></th></tr>
+        ${pars.map(p => `<tr><td><b>${esc(p.full_name)}</b></td><td>${presTag(p.id)}</td><td><code>${esc(p.username || "")}</code></td><td>${p.student_ids.map(id => esc(studentOf(id)?.full_name || "")).join(", ") || "—"}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-kids="${p.id}">Children</button> <button class="btn-sm" data-pw="${p.id}" data-pwname="${esc(p.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delpar="${p.id}">✕</button></td></tr>`).join("") || `<tr><td colspan="4" class="empty">No parents yet.</td></tr>`}
         </table></div></div>`,
       mount(el) {
@@ -1585,7 +1637,7 @@ async function boot() {
     api = makeDemoBackend();
   }
   try { S.user = await api.session(); if (S.user) await refresh(); } catch (e) { console.warn(e); S.user = null; }
-  render();
+  render(); startPresence();
   window.addEventListener("load", () => { const m = $("#main"); if (m) renderMath(m); });
 }
 boot().catch(e => { $("#root").innerHTML = `<div class="login-wrap"><div class="card notice bad">Could not start: ${esc(e.message)}</div></div>`; });
