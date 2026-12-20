@@ -77,6 +77,7 @@ alter table public.classes add column if not exists start_date date;
 alter table public.classes add column if not exists exam_date date;
 alter table public.classes add column if not exists join_code text unique default upper(substr(md5(random()::text), 1, 6));
 alter table public.students add column if not exists parent_code text unique default upper(substr(md5(random()::text), 1, 6));
+alter table public.students add column if not exists is_test boolean not null default false;
 alter table public.homeworks add column if not exists answers_path text;
 alter table public.homeworks add column if not exists total_marks numeric;
 alter table public.homeworks add column if not exists completed_offline boolean not null default false;

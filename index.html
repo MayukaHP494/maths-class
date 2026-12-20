@@ -309,8 +309,9 @@ function makeDemoBackend() {
       username = username.trim().toLowerCase();
       if (db.accounts.some(a => a.username === username)) throw new Error("That username is already taken.");
       const a = { id: newId(), username, password, role: "student", full_name }; db.accounts.push(a);
-      db.students.push({ id: newId(), parent_code: newCode(), full_name, class_id: class_id || null, user_id: a.id }); save();
+      const st = { id: newId(), parent_code: newCode(), full_name, class_id: class_id || null, user_id: a.id }; db.students.push(st); save(); return st;
     },
+    async setTest(sid, on) { db.students.find(x => x.id === sid).is_test = on; save(); },
     async setParentCode(sid, code) { db.students.find(x => x.id === sid).parent_code = code; save(); },
     async signUp({ role, full_name, username, password, code }) {
       username = username.trim().toLowerCase(); const codes = code.toUpperCase().split(/[\s,;]+/).filter(Boolean);
@@ -511,7 +512,8 @@ function makeLiveBackend() {
 
     async saveClass(c) { chk(await sb.from("classes").upsert(c.id ? c : { ...c, id: newId() })); },
     async deleteClass(id) { chk(await sb.from("classes").delete().eq("id", id)); },
-    async createStudent(p) { await fn("admin-users", { action: "create_student", ...p }); },
+    async createStudent(p) { const r = await fn("admin-users", { action: "create_student", ...p }); return r && r.student; },
+    async setTest(sid, on) { chk(await sb.from("students").update({ is_test: on }).eq("id", sid)); },
     async setParentCode(sid, code) { chk(await sb.from("students").update({ parent_code: code }).eq("id", sid)); },
     async signUp(p) {
       const { data, error } = await sb.functions.invoke("self-signup", { body: p });
@@ -1172,7 +1174,9 @@ async function resultsHtml(h, sub, qs) {
 function classSelect(name, value, { all, none } = {}) {
   return `<select name="${name}" id="${name}">${all ? `<option value="">All classes</option>` : ""}${none ? `<option value="">— No class —</option>` : ""}${D().classes.map(c => `<option value="${c.id}" ${c.id === value ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`;
 }
-const studentsIn = cid => D().students.filter(s => s.class_id === cid).sort((a, b) => a.full_name.localeCompare(b.full_name));
+const studentsIn = cid => D().students.filter(s => s.class_id === cid).sort((a, b) => (!!a.is_test - !!b.is_test) || a.full_name.localeCompare(b.full_name));
+const realStudentsIn = cid => studentsIn(cid).filter(s => !s.is_test);
+const TEST_CHIP = `<span class="chip" style="background:#f3e8ff;color:#6b21a8">🧪 TEST</span>`;
 
 const TUTOR_VIEWS = {
   async overview() {
@@ -1183,7 +1187,7 @@ const TUTOR_VIEWS = {
         <div class="row"><button id="newClass">＋ New class</button><button class="btn-primary" onclick="location.hash='hw-edit/new'">＋ New homework</button></div></div>
       ${api.mode === "demo" ? `<div class="notice warn" style="margin-bottom:1rem"><b>Demo mode.</b> Your real classes, syllabus and homework bank are loaded, with placeholder students. Changes are saved only in this browser.</div>` : ""}
       <div class="grid g${Math.min(3, Math.max(1, cls.length))}">
-        ${cls.map(c => { const sts = studentsIn(c.id); const avgs = sts.map(s => studentStats(s.id).avg).filter(x => x != null); const a = avgs.length ? Math.round(mean(avgs)) : null; const cp = classProgress(c.id); const p = paceOf(c); const rv = reviewOf(c.id).length;
+        ${cls.map(c => { const sts = realStudentsIn(c.id); const avgs = sts.map(s => studentStats(s.id).avg).filter(x => x != null); const a = avgs.length ? Math.round(mean(avgs)) : null; const cp = classProgress(c.id); const p = paceOf(c); const rv = reviewOf(c.id).length;
           const due = D().homeworks.filter(h => h.class_id === c.id && h.published && !h.completed_offline && h.due_date && h.due_date >= todayStr()).length;
           return `<div class="card clickable" data-class="${c.id}" style="cursor:pointer">
           <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)}</h2>${p ? (p.status === "behind" ? `<span class="chip warn">Behind plan</span>` : p.status === "ahead" ? `<span class="chip ok">Ahead of plan</span>` : `<span class="chip ok">On track</span>`) : ""}</div>
@@ -1213,14 +1217,14 @@ const TUTOR_VIEWS = {
     const tabs = !sts.length ? "" : `<div class="stu-pick">${sts.map(x => { const t = studentStats(x.id);
       const toMark = D().submissions.filter(sb => sb.student_id === x.id && (["marked", "error"].includes(sb.status) || (!CONFIG.AI_MARKING && sb.status === "submitted"))).length;
       return `<button type="button" data-stab="${x.id}" class="${x.id === selId ? "on" : ""}">
-        <span class="sp-name">${esc(x.full_name)}</span>
+        <span class="sp-name">${esc(x.full_name)} ${x.is_test ? TEST_CHIP : ""}</span>
         <span class="sp-meta">Average <b>${t.avg == null ? "—" : t.avg + "%"}</b> · ${t.subs.length}/${t.hws.length} handed in</span>
         <span class="sp-tags">${toMark ? `<span class="chip warn">${toMark} to mark</span>` : ""}${t.overdue.length ? `<span class="chip bad">${t.overdue.length} overdue</span>` : ""}${!toMark && !t.overdue.length ? `<span class="chip ok">All up to date</span>` : ""}</span>
       </button>`; }).join("")}</div>`;
     return {
       html: `<p><a href="#overview">← All classes</a></p>
-      <div class="pagehead"><div><h1>${esc(c.name)}</h1><div class="muted">${sts.map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")} · next class ${fmtDate(sessionInfo(c).date)}</div></div>
-        <div class="row"><button id="viewStudent">👁 View as student</button><button id="viewParent">👁 View as parent</button><a class="btn" href="#homework/${c.id}">📝 Homework</a><a class="btn" href="#syllabus/${c.id}">📚 Edit syllabus & session</a></div></div>
+      <div class="pagehead"><div><h1>${esc(c.name)}</h1><div class="muted">${realStudentsIn(c.id).map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")} · next class ${fmtDate(sessionInfo(c).date)}</div></div>
+        <div class="row"><button id="viewStudent">👁 View as student</button><button id="viewParent">👁 View as parent</button><button id="addTest">🧪 Add test student</button><a class="btn" href="#homework/${c.id}">📝 Homework</a><a class="btn" href="#syllabus/${c.id}">📚 Edit syllabus & session</a></div></div>
       <div class="grid g2" style="margin-bottom:1rem">
         <div class="card"><h2>✅ Waiting for you to mark <span class="chip">${review.length}</span></h2>
           ${review.length ? review.map(s => { const st = studentOf(s.student_id), h = hwOf(s.homework_id); return `<div class="list-item clickable" data-sub="${s.id}"><div class="grow"><b>${esc(h?.title)}</b><div class="small muted">${esc(st?.full_name)} · handed in ${fmtDate(s.submitted_at)}</div></div><span class="chip warn">Mark now</span></div>`; }).join("") : `<div class="empty">Nothing to mark.</div>`}
@@ -1241,6 +1245,19 @@ const TUTOR_VIEWS = {
       mount(el) {
         $$("[data-sub]", el).forEach(r => r.onclick = () => go("sub", r.dataset.sub));
         $$("[data-hwsubs]", el).forEach(r => r.onclick = () => go("hw-subs", r.dataset.hwsubs));
+        $("#addTest", el).onclick = () => {
+          const g = (c.name.match(/\d+/) || [""])[0].replace(/^0+/, "");
+          const base = `test${g || ""}`;
+          modal(`Add a test student to ${c.name}`, `<p class="muted" style="margin-top:0">A real student login marked <b>TEST</b>. Sign in with it (best in a private/incognito window) to try everything as a student — open homework, hand in, see answers and marks. Test students don't count in class averages; delete it any time under Students & parents.</p>
+            <label>Name</label><input name="full_name" required value="Test student (${esc(c.name)})">
+            <div class="grid g2"><div><label>Username</label><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" value="${base}"></div><div><label>Password (min 6) — choose your own</label><input name="password" required minlength="6" autocomplete="new-password"></div></div>`,
+            { submit: "Create test student", onSubmit: async fd => {
+              const st = await api.createStudent({ full_name: fd.get("full_name").trim(), class_id: c.id, username: fd.get("username").trim(), password: fd.get("password") });
+              await refresh(); const made = st?.id ? studentOf(st.id) : D().students.find(x => x.class_id === c.id && x.full_name === fd.get("full_name").trim());
+              if (made) await api.setTest(made.id, true);
+              await refresh(); S.classStudent = made?.id; render(); toast(`Test student created — sign in as “${fd.get("username").trim().toLowerCase()}”`);
+            } });
+        };
         const startPreview = p => { S.preview = { ...p, classId: c.id }; S.childId = p.studentIds[0]; go("dashboard"); };
         const pick = (title, list, cb) => list.length === 1 ? cb(list[0]) : modal(title, `<div class="check-list">${list.map((x, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"} style="width:auto"> ${esc(x.label)}</label>`).join("")}</div>`, { submit: "Open preview", onSubmit: async fd => cb(list[+fd.get("who")]) });
         $("#viewStudent", el).onclick = () => { if (!sts.length) return toast("Add a student to this class first", true);
@@ -1478,7 +1495,7 @@ const TUTOR_VIEWS = {
         ${cls.length ? cls.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b> <span class="muted small">${esc(c.syllabus || "")} · ${studentsIn(c.id).length} students · class code <code style="font-weight:700;letter-spacing:.1em">${esc(c.join_code || "—")}</code></span></div><button class="btn-sm" data-editclass="${c.id}">Edit</button><button class="btn-sm btn-danger" data-delclass="${c.id}">Delete</button></div>`).join("") : `<div class="empty">No classes yet.</div>`}</div>
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Students (${sts.length})</h2><button class="btn-sm btn-primary" id="addStudent">＋ Add student</button></div>
         <div class="table-wrap"><table><tr><th>Name</th><th>Class</th><th>Username</th><th>Parent</th><th>Parent code</th><th>Avg</th><th></th></tr>
-        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td><code style="font-weight:700;letter-spacing:.1em">${esc(s.parent_code || "—")}</code></td><td>${a == null ? "—" : a + "%"}</td>
+        ${sts.map(s => { const a = studentStats(s.id).avg; return `<tr><td><b>${esc(s.full_name)}</b> ${s.is_test ? TEST_CHIP : ""}</td><td>${esc(classOf(s.class_id)?.name || "—")}</td><td><code>${esc(s.username || "")}</code></td><td class="small">${esc(parentsOf(s.id) || "—")}</td><td><code style="font-weight:700;letter-spacing:.1em">${esc(s.parent_code || "—")}</code></td><td>${a == null ? "—" : a + "%"}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-dash="${s.id}">Dashboard</button> <button class="btn-sm" data-editst="${s.id}">Edit</button> <button class="btn-sm" data-pw="${s.user_id}" data-pwname="${esc(s.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delst="${s.id}">✕</button></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">No students yet.</td></tr>`}
         </table></div></div>
       <div class="card"><div class="row"><h2 class="grow">Parents (${pars.length})</h2><button class="btn-sm btn-primary" id="addParent">＋ Add parent</button></div>
