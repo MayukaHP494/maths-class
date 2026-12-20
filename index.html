@@ -92,6 +92,14 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 }
 .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.1rem}
 .childbar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.childtabs{display:flex;gap:.4rem;margin-bottom:1rem;border-bottom:2px solid var(--line,#dfe5f0);overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--bg,#f1f5fb);padding-top:.3rem}
+.childtabs button{display:flex;align-items:center;gap:.6rem;padding:.6rem 1rem .7rem;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);text-align:left;white-space:nowrap;font:inherit}
+.childtabs button:hover{background:rgba(37,99,235,.06)}
+.childtabs button.on{color:var(--ink,#0f1f45);border-bottom-color:#2563eb;background:#fff}
+.childtabs .ct-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#e2e8f4;color:#334;font-weight:800}
+.childtabs button.on .ct-av{background:var(--grad);color:#fff}
+.childtabs .ct-txt{display:flex;flex-direction:column;line-height:1.15}
+.childtabs small{font-size:.75rem;color:var(--muted)}
 .childbar button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .list-item{display:flex;align-items:center;gap:1rem;padding:.75rem 0;border-bottom:1px solid var(--line)}
 .list-item:last-child{border-bottom:none}
@@ -902,7 +910,7 @@ function renderSignup() {
 function childBar() {
   const kids = myChildren(); const c = currentChild();
   if (curRole() !== "parent" || kids.length < 2) return "";
-  return `<div class="childbar">${kids.map(k => `<button class="${k.id === c.id ? "on" : ""}" data-child="${k.id}">${esc(k.full_name)}</button>`).join("")}</div>`;
+  return `<div class="childtabs" role="tablist">${kids.map(k => `<button role="tab" aria-selected="${k.id === c.id}" class="${k.id === c.id ? "on" : ""}" data-child="${k.id}"><span class="ct-av">${esc((k.full_name || "?").trim()[0].toUpperCase())}</span><span class="ct-txt"><b>${esc(k.full_name)}</b><small>${esc(classOf(k.class_id)?.name || "")}</small></span></button>`).join("")}</div>`;
 }
 function familySummary() {
   const kids = myChildren(); if (curRole() !== "parent" || kids.length < 2) return "";
@@ -918,7 +926,7 @@ function familySummary() {
       <div class="row small" style="justify-content:space-between;margin-top:.5rem"><span>Average score: <b>${st.avg == null ? "—" : st.avg + "%"}</b></span><span>${over ? `<span class="chip bad">${over} overdue</span>` : todo ? `<span class="chip brand">${todo} to do</span>` : `<span class="chip ok">All done</span>`}</span></div>
       ${p ? `<div class="small muted" style="margin-top:.4rem">Forecast by exam: <b>${Math.round(p.projectedPct)}%</b> of the syllabus</div>` : ""}
       <div class="small muted" style="margin-top:.3rem">Next class: ${fmtDate(sessionInfo(c).date)}</div></div>`; }).join("")}</div>
-    <p class="small muted" style="margin:.7rem 0 0">Tap a child to see their full details below.</p></div>`;
+    <p class="small muted" style="margin:.7rem 0 0">Use the tabs at the top (or tap a card) to switch between your children.</p></div>`;
 }
 function bindChildBar(el) { $$("[data-child]", el).forEach(b => b.onclick = () => { S.childId = b.dataset.child; lsSet("cp-child", S.childId); render(); }); }
 const noChild = () => ({ html: `<div class="card empty">No student is linked to this login yet. Please contact ${esc(CONFIG.TUTOR_NAME)}.</div>` });
@@ -968,7 +976,7 @@ function dashboardHtml(st, backLink, noPace) {
 const FAMILY_VIEWS = {
   async dashboard() {
     const st = currentChild(); if (!st) return noChild();
-    return { html: familySummary() + dashboardHtml(st), mount(el) { bindChildBar(el); $$("[data-hw]", el).forEach(r => r.onclick = () => go("hw", r.dataset.hw)); } };
+    return { html: childBar() + familySummary() + dashboardHtml(st), mount(el) { bindChildBar(el); $$("[data-hw]", el).forEach(r => r.onclick = () => go("hw", r.dataset.hw)); } };
   },
 
   async homework() {
@@ -1316,7 +1324,8 @@ const TUTOR_VIEWS = {
           pick("View as which student?", sts.map(x => ({ role: "student", label: x.full_name, studentIds: [x.id] })), startPreview); };
         $("#viewParent", el).onclick = () => { if (!sts.length) return toast("Add a student to this class first", true);
           const pars = D().parents.filter(p => p.student_ids.some(id => sts.some(x => x.id === id)));
-          const opts = pars.length ? pars.map(p => ({ role: "parent", label: p.full_name, studentIds: p.student_ids })) : [{ role: "parent", label: `Parent of ${sts.map(x => x.full_name).join(" & ")}`, studentIds: sts.map(x => x.id) }];
+          const opts = pars.map(p => ({ role: "parent", label: `${p.full_name} (${p.student_ids.length} ${p.student_ids.length === 1 ? "child" : "children"})`, studentIds: p.student_ids }));
+          if (!pars.length) { const fam = D().students.filter(x => !x.is_test); opts.push({ role: "parent", label: `Parent of ${sts.filter(x => !x.is_test).map(x => x.full_name).join(" & ") || sts[0].full_name} (this class only)`, studentIds: sts.map(x => x.id) }); if (fam.length > sts.length) opts.push({ role: "parent", label: `Family parent — ${fam.map(x => x.full_name).join(" & ")} (all classes)`, studentIds: fam.map(x => x.id) }); }
           pick("View as which parent?", opts, startPreview); };
         $$("[data-copy]", el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Code copied"); } catch { toast("Copy didn't work — please type the code", true); } });
         $("#newJoin", el).onclick = () => confirmBox("Make a new class code?", "The old code will stop working for new sign-ups. Existing accounts are not affected.", async () => { await api.saveClass({ ...c, join_code: newCode() }); await refresh(); render(); toast("New class code made"); }, "Make new code");
