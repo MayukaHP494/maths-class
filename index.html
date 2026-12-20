@@ -307,8 +307,16 @@ function makeDemoBackend() {
         questions: db.questions.filter(q => hwIds.includes(q.homework_id)),
         submissions,
         results: db.results.filter(r => subIds.includes(r.submission_id)),
+        notes: (db.notes || []).filter(n => tutor || sids.includes(n.student_id)),
       });
     },
+    async addNote(sid, message, file) {
+      db.notes = db.notes || [];
+      const n = { id: newId(), student_id: sid, message, created_at: new Date().toISOString(), file_path: null, file_name: null };
+      if (file) { n.file_path = `${sid}/${Date.now()}-${safeName(file.name)}`; n.file_name = file.name; blobs[n.file_path] = URL.createObjectURL(file); }
+      db.notes.push(n); save();
+    },
+    async deleteNote(id) { db.notes = (db.notes || []).filter(n => n.id !== id); save(); },
     async getSchemes(hwId) {
       if (me.role !== "tutor") {
         const sids = visibleStudentIds();
@@ -523,7 +531,22 @@ function makeLiveBackend() {
         students.forEach(s => s.username = byId[s.user_id]?.username || "");
         parents = profiles.filter(p => p.role === "parent").map(p => ({ id: p.id, full_name: p.full_name, username: p.username, student_ids: links.filter(l => l.parent_id === p.id).map(l => l.student_id) }));
       }
-      return { classes, students, parents, lessons, homeworks, questions, submissions, results };
+      const notesRes = await sb.from("student_notes").select("*").order("created_at", { ascending: false });
+      const notes = notesRes.error ? [] : notesRes.data;
+      return { classes, students, parents, lessons, homeworks, questions, submissions, results, notes };
+    },
+    async addNote(sid, message, file) {
+      let file_path = null, file_name = null;
+      if (file) {
+        file_path = `${sid}/${Date.now()}-${safeName(file.name)}`; file_name = file.name;
+        chk(await sb.storage.from("extras").upload(file_path, file, { upsert: true, contentType: file.type || "application/pdf" }));
+      }
+      chk(await sb.from("student_notes").insert({ student_id: sid, message, file_path, file_name }));
+    },
+    async deleteNote(id) {
+      const n = (S.data.notes || []).find(x => x.id === id);
+      if (n?.file_path) await sb.storage.from("extras").remove([n.file_path]);
+      chk(await sb.from("student_notes").delete().eq("id", id));
     },
     async getSchemes(hwId) { return chk(await sb.from("question_schemes").select("*").eq("homework_id", hwId)); },
     async fileUrl(bucket, path) { const { data } = await sb.storage.from(bucket).createSignedUrl(path, 3600); return data?.signedUrl || null; },
@@ -931,6 +954,37 @@ function familySummary() {
 function bindChildBar(el) { $$("[data-child]", el).forEach(b => b.onclick = () => { S.childId = b.dataset.child; lsSet("cp-child", S.childId); render(); }); }
 const noChild = () => ({ html: `<div class="card empty">No student is linked to this login yet. Please contact ${esc(CONFIG.TUTOR_NAME)}.</div>` });
 
+function notesHtml(sid) {
+  const notes = (D().notes || []).filter(n => n.student_id === sid).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  const tutor = curRole() === "tutor";
+  return notes.map(n => `<div class="list-item note-item">
+    <div style="font-size:1.2rem">📝</div>
+    <div class="grow"><div class="small muted">From ${esc(CONFIG.TUTOR_NAME)} · ${(n.created_at ? fmtDate((d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date(n.created_at))) : "")}</div>
+      ${n.message ? `<div style="white-space:pre-wrap;margin:.15rem 0">${esc(n.message)}</div>` : ""}
+      ${n.file_path ? `<button class="btn-sm" data-extra="${esc(n.file_path)}" style="margin-top:.35rem">📄 ${esc(n.file_name || "Extra practice paper")}</button>` : ""}</div>
+    ${tutor ? `<button class="btn-sm btn-danger" data-delnote="${n.id}" title="Remove">✕</button>` : ""}</div>`).join("");
+}
+document.addEventListener("click", async e => {
+  const ex = e.target.closest("[data-extra]"), add = e.target.closest("[data-addnote]"), del = e.target.closest("[data-delnote]");
+  if (ex) {
+    const w = window.open("", "_blank");
+    const url = await api.fileUrl("extras", ex.dataset.extra);
+    if (url && w) w.location = url; else { w && w.close(); toast("Couldn't open that file", true); }
+  } else if (add) {
+    const st = studentOf(add.dataset.addnote);
+    modal(`Message / extra paper for ${st.full_name}`, `<p class="muted" style="margin-top:0">Shows in “Things to improve” on ${esc(st.full_name)}'s dashboard (and the parent's).</p>
+      <label>Message</label><textarea name="message" rows="4" placeholder="e.g. Please practise more negative-number questions. Try the paper below before Sunday."></textarea>
+      <label>Extra question paper (optional — PDF or photo)</label><input type="file" name="file" accept="application/pdf,image/*">`,
+      { submit: "Add", onSubmit: async fd => {
+        const msg = (fd.get("message") || "").trim(), f = fd.get("file");
+        const file = f && f.size ? f : null;
+        if (!msg && !file) throw new Error("Type a message or choose a file.");
+        await api.addNote(st.id, msg, file); await refresh(); render(); toast("Added to Things to improve");
+      } });
+  } else if (del) {
+    confirmBox("Remove this item?", "It will disappear from the student's and parent's dashboard.", async () => { await api.deleteNote(del.dataset.delnote); await refresh(); render(); toast("Removed"); }, "Remove");
+  }
+});
 function dashboardHtml(st, backLink, noPace) {
   const s = studentStats(st.id);
   const cls = classOf(st.class_id);
@@ -952,8 +1006,9 @@ function dashboardHtml(st, backLink, noPace) {
     <div class="card"><h2>🧮 Question results</h2>${donut(s.counts)}</div>
   </div>
   <div class="grid g2" style="margin-bottom:1rem">
-    <div class="card"><h2>🎯 Things to improve</h2>
-      ${s.improve.length ? s.improve.map(i => `<div class="list-item"><div style="font-size:1.2rem">${i.kind === "overdue" ? "⏰" : i.kind === "topic" ? "📌" : "💡"}</div><div><div><b>${esc(i.text)}</b></div><div class="small muted">${esc(i.sub)}</div></div></div>`).join("") : `<div class="empty">Nothing flagged yet — great work!</div>`}
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">🎯 Things to improve</h2>${curRole() === "tutor" ? `<button class="btn-sm btn-primary" data-addnote="${st.id}">＋ Message / extra paper</button>` : ""}</div>
+      ${notesHtml(st.id)}
+      ${s.improve.length ? s.improve.map(i => `<div class="list-item"><div style="font-size:1.2rem">${i.kind === "overdue" ? "⏰" : i.kind === "topic" ? "📌" : "💡"}</div><div><div><b>${esc(i.text)}</b></div><div class="small muted">${esc(i.sub)}</div></div></div>`).join("") : ((D().notes || []).some(n => n.student_id === st.id) ? "" : `<div class="empty">Nothing flagged yet — great work!</div>`)}
     </div>
     <div class="card"><h2>📊 Topic performance</h2>
       ${s.topicList.length ? s.topicList.slice(0, 8).map(t => `<div style="margin:.55rem 0"><div class="row" style="justify-content:space-between"><span>${esc(t.topic)}</span><span class="small"><b>${t.pct}%</b> <span class="muted">(${fmtMark(t.got)}/${fmtMark(t.max)})</span></span></div>${bar(t.pct)}</div>`).join("") : `<div class="empty">Topics appear once homework is marked.</div>`}

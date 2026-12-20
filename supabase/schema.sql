@@ -285,3 +285,26 @@ language sql volatile security definer set search_path = public as $$
   update profiles set last_seen = case when offline then now() - interval '3 minutes' else now() end where id = auth.uid();
 $$;
 grant execute on function public.touch_last_seen(boolean) to authenticated;
+
+-- Tutor messages + extra practice papers shown in "Things to improve"
+create table if not exists public.student_notes (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  message text,
+  file_path text,
+  file_name text,
+  created_at timestamptz not null default now()
+);
+alter table public.student_notes enable row level security;
+grant select, insert, update, delete on public.student_notes to authenticated;
+drop policy if exists "notes read" on public.student_notes;
+drop policy if exists "notes tutor" on public.student_notes;
+create policy "notes read" on public.student_notes for select using (public.is_tutor() or student_id in (select public.my_student_ids()));
+create policy "notes tutor" on public.student_notes for all using (public.is_tutor()) with check (public.is_tutor());
+insert into storage.buckets (id, name, public) values ('extras', 'extras', false) on conflict (id) do nothing;
+drop policy if exists "extras read" on storage.objects;
+drop policy if exists "extras tutor" on storage.objects;
+create policy "extras read" on storage.objects for select to authenticated
+  using (bucket_id = 'extras' and (public.is_tutor() or (storage.foldername(name))[1] in (select id::text from public.my_student_ids() as id)));
+create policy "extras tutor" on storage.objects for all to authenticated
+  using (bucket_id = 'extras' and public.is_tutor()) with check (bucket_id = 'extras' and public.is_tutor());
