@@ -103,6 +103,13 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .drop.over{border-color:var(--brand);background:var(--brand-2)}
 .scheme{border-left:3px solid var(--brand);background:#fafbff;padding:.7rem .9rem;border-radius:0 10px 10px 0;margin:.4rem 0 1rem}
 .score-big{font-size:2.6rem;font-weight:800;letter-spacing:-.03em}
+.stu-pick{display:flex;flex-wrap:wrap;gap:.7rem;margin:.4rem 0 1.1rem}
+.stu-pick button{flex:0 1 260px;display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;text-align:left;padding:.75rem 1rem;border-radius:14px;background:#fff;border:2px solid var(--line);white-space:normal}
+.stu-pick button:hover{border-color:#9fc0ef}
+.stu-pick button.on{border-color:var(--brand);background:linear-gradient(135deg,#eef5ff,#fff);box-shadow:0 4px 14px rgba(31,95,209,.15)}
+.stu-pick .sp-name{font-weight:800;color:var(--navy);font-size:1.05rem}
+.stu-pick .sp-meta{font-size:.85rem;color:var(--muted)}
+.stu-pick .sp-tags{display:flex;gap:.3rem;flex-wrap:wrap}
 .pct-fill{font-weight:700}
 .qrow{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin-bottom:.7rem;background:#fcfcfe}
 .lesson{display:grid;grid-template-columns:28px 1fr 140px;gap:.8rem;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--line)}
@@ -1202,7 +1209,14 @@ const TUTOR_VIEWS = {
     const sts = studentsIn(c.id);
     const review = D().submissions.filter(s => hwOf(s.homework_id)?.class_id === c.id && (["marked", "error"].includes(s.status) || (!CONFIG.AI_MARKING && s.status === "submitted"))).sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
     const upcoming = D().homeworks.filter(h => h.class_id === c.id && h.published && !h.completed_offline && h.due_date && h.due_date >= todayStr()).sort((a, b) => a.due_date.localeCompare(b.due_date));
-    const tabs = sts.length > 1 ? `<div class="childbar">${sts.map((x, i) => `<button data-stab="${x.id}" class="${i === 0 ? "on" : ""}">${esc(x.full_name)}</button>`).join("")}</div>` : "";
+    const selId = sts.some(x => x.id === S.classStudent) ? S.classStudent : sts[0]?.id;
+    const tabs = !sts.length ? "" : `<div class="stu-pick">${sts.map(x => { const t = studentStats(x.id);
+      const toMark = D().submissions.filter(sb => sb.student_id === x.id && (["marked", "error"].includes(sb.status) || (!CONFIG.AI_MARKING && sb.status === "submitted"))).length;
+      return `<button type="button" data-stab="${x.id}" class="${x.id === selId ? "on" : ""}">
+        <span class="sp-name">${esc(x.full_name)}</span>
+        <span class="sp-meta">Average <b>${t.avg == null ? "—" : t.avg + "%"}</b> · ${t.subs.length}/${t.hws.length} handed in</span>
+        <span class="sp-tags">${toMark ? `<span class="chip warn">${toMark} to mark</span>` : ""}${t.overdue.length ? `<span class="chip bad">${t.overdue.length} overdue</span>` : ""}${!toMark && !t.overdue.length ? `<span class="chip ok">All up to date</span>` : ""}</span>
+      </button>`; }).join("")}</div>`;
     return {
       html: `<p><a href="#overview">← All classes</a></p>
       <div class="pagehead"><div><h1>${esc(c.name)}</h1><div class="muted">${sts.map(x => esc(x.full_name)).join(", ") || "No students yet"} · ${esc(c.syllabus || "")} · next class ${fmtDate(sessionInfo(c).date)}</div></div>
@@ -1215,15 +1229,15 @@ const TUTOR_VIEWS = {
           ${upcoming.length ? upcoming.map(h => { const n = sts.filter(s => subFor(h.id, s.id)).length; return `<div class="list-item clickable" data-hwsubs="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">due ${fmtDate(h.due_date)}</div></div><span class="chip brand">${n}/${sts.length} handed in</span></div>`; }).join("") : `<div class="empty">Nothing due. <a href="#homework/${c.id}">Assign homework →</a></div>`}
         </div>
       </div>
-      <div class="card" style="margin-bottom:1rem"><h2>🔑 Sign-up codes</h2>
+      <h2 style="margin:1.6rem 0 .2rem;font-size:1.35rem">👩‍🎓 Student dashboard</h2><p class="muted" style="margin-top:0">Choose a student to see their dashboard — exactly what they and their parent see.</p>
+      ${tabs}
+      ${sts.map(st => `<div class="stu-dash" data-sdash="${st.id}" ${st.id === selId ? "" : 'style="display:none"'}>${dashboardHtml(st, "", true)}</div>`).join("") || `<div class="card empty">No students in this class yet. <a href="#people">Add a student →</a></div>`}
+      <div style="margin-top:2rem">${progressHtml(c).replace('<h1>Class progress</h1>', '<h2 style="font-size:1.35rem">📚 Lessons & class progress</h2>')}</div>
+      <div class="card" style="margin:1.5rem 0 1rem"><h2>🔑 Sign-up codes</h2>
         <p class="small muted" style="margin-top:0">Share these so families can create their own logins on the sign-in page (“Create an account”). Without a code, nobody can sign up.</p>
         <div class="list-item"><div class="grow"><b>Class code</b> <span class="small muted">— a new student uses this to join ${esc(c.name)}</span></div><code style="font-size:1.15rem;font-weight:800;letter-spacing:.15em;color:var(--navy)">${esc(c.join_code || "—")}</code><button class="btn-sm" data-copy="${esc(c.join_code || "")}">Copy</button><button class="btn-sm" id="newJoin">New code</button></div>
         ${sts.map(st => `<div class="list-item"><div class="grow"><b>Parent code for ${esc(st.full_name)}</b> <span class="small muted">— a parent uses this to see this child</span></div><code style="font-size:1.15rem;font-weight:800;letter-spacing:.15em;color:var(--navy)">${esc(st.parent_code || "—")}</code><button class="btn-sm" data-copy="${esc(st.parent_code || "")}">Copy</button><button class="btn-sm" data-newpc="${st.id}">New code</button></div>`).join("")}
-      </div>
-      <h2 style="margin:1.6rem 0 .2rem;font-size:1.35rem">👩‍🎓 Student dashboard</h2><p class="muted" style="margin-top:0">Exactly what the student and parent see.</p>
-      ${tabs}
-      ${sts.map((st, i) => `<div class="stu-dash" data-sdash="${st.id}" ${i ? 'style="display:none"' : ""}>${dashboardHtml(st, "", true)}</div>`).join("") || `<div class="card empty">No students in this class yet. <a href="#people">Add a student →</a></div>`}
-      <div style="margin-top:2rem">${progressHtml(c).replace('<h1>Class progress</h1>', '<h2 style="font-size:1.35rem">📚 Lessons & class progress</h2>')}</div>`,
+      </div>`,
       mount(el) {
         $$("[data-sub]", el).forEach(r => r.onclick = () => go("sub", r.dataset.sub));
         $$("[data-hwsubs]", el).forEach(r => r.onclick = () => go("hw-subs", r.dataset.hwsubs));
@@ -1238,7 +1252,7 @@ const TUTOR_VIEWS = {
         $$("[data-copy]", el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Code copied"); } catch { toast("Copy didn't work — please type the code", true); } });
         $("#newJoin", el).onclick = () => confirmBox("Make a new class code?", "The old code will stop working for new sign-ups. Existing accounts are not affected.", async () => { await api.saveClass({ ...c, join_code: newCode() }); await refresh(); render(); toast("New class code made"); }, "Make new code");
         $$("[data-newpc]", el).forEach(b => b.onclick = () => confirmBox("Make a new parent code?", "The old code will stop working for new sign-ups. Parents already linked keep access.", async () => { await api.setParentCode(b.dataset.newpc, newCode()); await refresh(); render(); toast("New parent code made"); }, "Make new code"));
-        $$("[data-stab]", el).forEach(b => b.onclick = () => { $$("[data-stab]", el).forEach(x => x.classList.toggle("on", x === b)); $$("[data-sdash]", el).forEach(d => d.style.display = d.dataset.sdash === b.dataset.stab ? "" : "none"); });
+        $$("[data-stab]", el).forEach(b => b.onclick = () => { S.classStudent = b.dataset.stab; $$("[data-stab]", el).forEach(x => x.classList.toggle("on", x === b)); $$("[data-sdash]", el).forEach(d => d.style.display = d.dataset.sdash === b.dataset.stab ? "" : "none"); });
         $$("[data-sdash] [data-hw]", el).forEach(r => r.onclick = () => { const sid = r.closest("[data-sdash]").dataset.sdash; const sub = subFor(r.dataset.hw, sid); go(sub ? "sub" : "hw-subs", sub ? sub.id : r.dataset.hw); });
       }
     };
