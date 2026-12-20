@@ -360,6 +360,7 @@ function makeDemoBackend() {
     },
     async updateHomework(id, patch) { Object.assign(db.homeworks.find(h => h.id === id), patch); save(); },
     async uploadPaper(hwId, file) { const p = `${hwId}/${safeName(file.name)}`; blobs[p] = URL.createObjectURL(file); db.homeworks.find(h => h.id === hwId).paper_path = p; save(); },
+    async uploadAnswers(hwId, file) { const p = `ans/${hwId}/${safeName(file.name)}`; blobs[p] = URL.createObjectURL(file); db.homeworks.find(h => h.id === hwId).answers_path = p; save(); },
     async deleteHomework(id) { const subIds = db.submissions.filter(s => s.homework_id === id).map(s => s.id); db.homeworks = db.homeworks.filter(h => h.id !== id); db.questions = db.questions.filter(q => q.homework_id !== id); db.schemes = db.schemes.filter(s => s.homework_id !== id); db.submissions = db.submissions.filter(s => s.homework_id !== id); db.results = db.results.filter(r => !subIds.includes(r.submission_id)); save(); },
 
     async submitHomework(homeworkId, studentId, files) {
@@ -388,11 +389,11 @@ function makeDemoBackend() {
       s.improvement_points = ["Show every step of working so method marks can be given", "Check the final answer by substituting it back"];
       save();
     },
-    async saveResults(subId, rows, feedback, points, status) {
+    async saveResults(subId, rows, feedback, points, status, totals) {
       db.results = db.results.filter(r => r.submission_id !== subId).concat(rows.map(r => ({ ...r, submission_id: subId })));
       const s = db.submissions.find(x => x.id === subId);
       Object.assign(s, { overall_feedback: feedback, improvement_points: points, status, marked_at: s.marked_at || new Date().toISOString() });
-      recalc(subId); save();
+      recalc(subId); if (totals) { s.total_score = totals.score; s.total_max = totals.max; } save();
     },
     async deleteSubmission(subId) { db.submissions = db.submissions.filter(s => s.id !== subId); db.results = db.results.filter(r => r.submission_id !== subId); save(); },
   };
@@ -544,6 +545,11 @@ function makeLiveBackend() {
       chk(await sb.storage.from("papers").upload(path, file, { upsert: true, contentType: "application/pdf" }));
       chk(await sb.from("homeworks").update({ paper_path: path }).eq("id", hwId));
     },
+    async uploadAnswers(hwId, file) {
+      const path = `${hwId}/${safeName(file.name)}`;
+      chk(await sb.storage.from("answers").upload(path, file, { upsert: true, contentType: file.type || "application/pdf" }));
+      chk(await sb.from("homeworks").update({ answers_path: path }).eq("id", hwId));
+    },
     async deleteHomework(id) {
       const subs = chk(await sb.from("submissions").select("file_paths").eq("homework_id", id));
       const paths = subs.flatMap(s => s.file_paths || []);
@@ -563,11 +569,11 @@ function makeLiveBackend() {
       return sub;
     },
     async runMarking(subId) { await fn("mark-submission", { submission_id: subId }); },
-    async saveResults(subId, rows, feedback, points, status) {
-      chk(await sb.from("question_results").upsert(rows.map(r => ({ ...r, submission_id: subId }))));
-      const total = rows.reduce((a, r) => a + num(r.marks_awarded), 0);
+    async saveResults(subId, rows, feedback, points, status, totals) {
+      if (rows.length) chk(await sb.from("question_results").upsert(rows.map(r => ({ ...r, submission_id: subId }))));
       const sub = S.data.submissions.find(s => s.id === subId);
-      const max = S.data.questions.filter(q => q.homework_id === sub.homework_id).reduce((a, q) => a + num(q.max_marks), 0);
+      const total = totals ? totals.score : rows.reduce((a, r) => a + num(r.marks_awarded), 0);
+      const max = totals ? totals.max : S.data.questions.filter(q => q.homework_id === sub.homework_id).reduce((a, q) => a + num(q.max_marks), 0);
       chk(await sb.from("submissions").update({ total_score: total, total_max: max, overall_feedback: feedback, improvement_points: points, status, marked_at: sub.marked_at || new Date().toISOString(), error_message: null }).eq("id", subId));
     },
     async deleteSubmission(subId) {
@@ -596,7 +602,7 @@ const isMarked = s => s && ["marked", "reviewed"].includes(s.status);
 const lessonsOf = cid => D().lessons.filter(l => l.class_id === cid).sort((a, b) => a.position - b.position);
 const lessonValue = l => l.status === "done" ? 100 : l.status === "upcoming" ? 0 : num(l.percent);
 const classProgress = cid => { const ls = lessonsOf(cid); return ls.length ? Math.round(mean(ls.map(lessonValue))) : 0; };
-const hwTotal = hwId => questionsOf(hwId).reduce((a, q) => a + num(q.max_marks), 0);
+const hwTotal = hwId => { const q = questionsOf(hwId); return q.length ? q.reduce((a, x) => a + num(x.max_marks), 0) : num(hwOf(hwId)?.total_marks); };
 
 const curRole = () => S.preview ? S.preview.role : S.user?.role;
 function myChildren() {
@@ -911,7 +917,7 @@ const FAMILY_VIEWS = {
     const hws = D().homeworks.filter(h => h.class_id === st.class_id && h.published).sort((a, b) => (b.due_date || "").localeCompare(a.due_date || ""));
     const offline = hws.filter(h => h.completed_offline && !subFor(h.id, st.id)).sort((a, b) => (byId("lessons", a.lesson_id)?.position ?? 0) - (byId("lessons", b.lesson_id)?.position ?? 0));
     const todo = hws.filter(h => !h.completed_offline && !subFor(h.id, st.id)), done = hws.filter(h => subFor(h.id, st.id));
-    const row = h => { const sub = subFor(h.id, st.id); return `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">Due ${fmtDate(h.due_date)} · ${questionsOf(h.id).length} questions · ${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>`; };
+    const row = h => { const sub = subFor(h.id, st.id); return `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">Due ${fmtDate(h.due_date)} · ${questionsOf(h.id).length ? questionsOf(h.id).length + " questions · " : ""}${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>`; };
     return {
       html: `${childBar()}<div class="pagehead"><div><h1>Homework</h1><div class="muted">${esc(st.full_name)}</div></div></div>
       <div class="card" style="margin-bottom:1rem"><h2>To do</h2>${todo.length ? todo.map(row).join("") : `<div class="empty">All caught up 🎉</div>`}</div>
@@ -928,16 +934,18 @@ const FAMILY_VIEWS = {
     const qs = questionsOf(h.id);
     const paperUrl = h.paper_path ? await api.fileUrl("papers", h.paper_path) : null;
     let body = "";
-    const qList = `<div class="card" style="margin-bottom:1rem"><h2>📝 Questions</h2><p class="muted small" style="margin-top:0">Write your answers on paper with full working, numbered the same way (Q1, Q2…).</p>
+    const ansUrl = h.answers_path && (sub || h.completed_offline) ? await api.fileUrl("answers", h.answers_path) : null;
+    const ansBtn = ansUrl ? `<p><a class="btn btn-primary" href="${esc(ansUrl)}" target="_blank" rel="noopener">📘 Open marking scheme</a></p>` : "";
+    const qList = !qs.length ? "" : `<div class="card" style="margin-bottom:1rem"><h2>📝 Questions</h2><p class="muted small" style="margin-top:0">Write your answers on paper with full working, numbered the same way (Q1, Q2…).</p>
       ${qs.map(q => `<div class="list-item" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div><span class="chip">${fmtMark(q.max_marks)} mark${num(q.max_marks) === 1 ? "" : "s"}</span></div>`).join("")}</div>`;
     if (!sub && h.completed_offline) {
       const schemes = await api.getSchemes(h.id); const sc = Object.fromEntries(schemes.map(x => [x.question_id, x]));
-      body = `<div class="notice ok" style="margin-bottom:1rem">✓ This homework was done and checked in class before the portal started, so no marks are recorded here.</div>
+      body = `<div class="notice ok" style="margin-bottom:1rem">✓ This homework was done and checked in class before the portal started, so no marks are recorded here.</div>${ansBtn}
         <div class="card"><h2>Questions and answers</h2>${qs.map(q => `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div></div>
           ${sc[q.id] ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><b>${rich(sc[q.id].final_answer || "—")}</b>${sc[q.id].worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(sc[q.id].worked_solution)}</div>` : ""}</div>` : ""}</div>`).join("")}</div>`;
     } else if (!sub) {
       body = qList + `<div class="card"><h2>📤 Hand in your work</h2>
-        <p class="muted" style="margin-top:0">Do the homework on paper, then upload a PDF scan or clear photos of every page (in order). As soon as you hand in, you'll see the answers to every question here, and ${esc(CONFIG.TUTOR_NAME)} will review it.</p>
+        <p class="muted" style="margin-top:0">Do the homework on paper, then upload a PDF scan or clear photos of every page (in order). As soon as you hand in, the marking scheme unlocks here, and ${esc(CONFIG.TUTOR_NAME)} will review your work.</p>
         <div class="drop" id="drop"><div style="font-size:2rem">📄</div><p><b>Choose files</b> or drag them here</p>
           <input type="file" id="files" accept="application/pdf,image/*" multiple style="max-width:320px;margin:auto"></div>
         <div id="fileList" class="small" style="margin:.8rem 0"></div>
@@ -945,20 +953,21 @@ const FAMILY_VIEWS = {
         ${curRole() === "parent" ? `<p class="small muted">You're submitting for <b>${esc(st.full_name)}</b>.</p>` : ""}</div>`;
     } else if (!CONFIG.AI_MARKING && sub.status === "submitted") {
       const schemes = await api.getSchemes(h.id); const sc = Object.fromEntries(schemes.map(x => [x.question_id, x]));
-      body = `<div class="notice ok" style="margin-bottom:1rem">✓ Handed in on ${fmtDate(sub.submitted_at)}. ${esc(CONFIG.TUTOR_NAME)} will review it, and your results will appear here. Meanwhile, check your work against the answers below.</div>
+      body = `<div class="notice ok" style="margin-bottom:1rem">✓ Handed in on ${fmtDate(sub.submitted_at)}. ${esc(CONFIG.TUTOR_NAME)} will review it, and your results will appear here. Meanwhile, check your work against ${qs.length ? "the answers below" : "the marking scheme"}.</div>
+        ${ansBtn}
         <div class="card" style="margin-bottom:1rem"><h2>Your uploaded work</h2>${await filesHtml(sub)}</div>
-        <div class="card"><h2>✅ Answers — marking scheme</h2>${qs.map(q => `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div><span class="chip">${fmtMark(q.max_marks)} mark${num(q.max_marks) === 1 ? "" : "s"}</span></div>
-          ${sc[q.id] ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><b>${rich(sc[q.id].final_answer || "—")}</b>${sc[q.id].worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(sc[q.id].worked_solution)}</div>` : ""}</div>` : ""}</div>`).join("")}</div>`;
+        ${!qs.length ? "" : `<div class="card"><h2>✅ Answers — marking scheme</h2>${qs.map(q => `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="row" style="align-items:flex-start"><b style="min-width:42px">${esc(q.label)}</b><div class="grow">${rich(q.question_text || "")}</div><span class="chip">${fmtMark(q.max_marks)} mark${num(q.max_marks) === 1 ? "" : "s"}</span></div>
+          ${sc[q.id] ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><b>${rich(sc[q.id].final_answer || "—")}</b>${sc[q.id].worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(sc[q.id].worked_solution)}</div>` : ""}</div>` : ""}</div>`).join("")}</div>`}`;
     } else if (sub.status === "submitted" || sub.status === "marking") {
       body = `<div class="card"><h2><span class="spinner"></span> Marking in progress…</h2><p class="muted">Handed in ${fmtDate(sub.submitted_at)}. This usually takes under a minute — this page will update by itself.</p>${await filesHtml(sub)}</div>`;
     } else if (sub.status === "error") {
       body = `<div class="card"><h2>📬 Handed in</h2><div class="notice warn">Your work was received on ${fmtDate(sub.submitted_at)}. Automatic marking couldn't finish, so ${esc(CONFIG.TUTOR_NAME)} will mark it soon.</div>${await filesHtml(sub)}</div>`;
     } else {
-      body = await resultsHtml(h, sub, qs);
+      body = ansBtn + await resultsHtml(h, sub, qs);
     }
     return {
       html: `${childBar()}<p><a href="#homework">← All homework</a></p>
-        <div class="pagehead"><div><h1>${esc(h.title)}</h1><div class="muted">${esc(st.full_name)} · Due ${fmtDate(h.due_date)} · ${qs.length} questions · ${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>
+        <div class="pagehead"><div><h1>${esc(h.title)}</h1><div class="muted">${esc(st.full_name)} · Due ${fmtDate(h.due_date)} · ${qs.length ? qs.length + " questions · " : ""}${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>
         ${h.instructions ? `<div class="notice" style="margin-bottom:1rem">${nl2br(h.instructions)}</div>` : ""}
         ${paperUrl ? `<p><a class="btn" href="${esc(paperUrl)}" target="_blank" rel="noopener">📄 Open question paper</a></p>` : h.paper_path ? "" : ""}
         ${body}`,
@@ -1136,12 +1145,12 @@ async function resultsHtml(h, sub, qs) {
   <div class="grid g2" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin-bottom:1rem">
     <div class="card" style="text-align:center"><div class="muted small">Score</div><div class="score-big" style="color:var(--${level(p)})">${fmtMark(sub.total_score)}<span class="muted" style="font-size:1.2rem">/${fmtMark(sub.total_max)}</span></div>
       <div><b>${p}%</b></div>${bar(p)}
-      <div style="margin-top:.7rem">${sub.status === "reviewed" ? `<span class="chip ok">✓ Checked by teacher</span>` : `<span class="chip brand">Auto-marked · teacher review pending</span>`}</div></div>
+      <div style="margin-top:.7rem">${sub.status === "reviewed" ? `<span class="chip ok">✓ Reviewed by ${esc(CONFIG.TUTOR_NAME)}</span>` : `<span class="chip brand">Auto-marked · teacher review pending</span>`}</div></div>
     <div class="card"><h2>💬 Feedback</h2><p>${nl2br(sub.overall_feedback || "—")}</p>
       ${(sub.improvement_points || []).length ? `<h3>To improve</h3><ul style="margin:0;padding-left:1.2rem">${sub.improvement_points.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       ${await filesHtml(sub)}</div>
   </div>
-  <div class="card"><h2>✅ Question by question — with marking scheme</h2>
+  ${!qs.length ? "" : `<div class="card"><h2>✅ Question by question — with marking scheme</h2>
     ${qs.map(q => { const r = rs.find(x => x.question_id === q.id); const s = sc[q.id];
       return `<div style="padding:.6rem 0;border-bottom:1px solid var(--line)">
         <div class="row"><b style="min-width:40px">${esc(q.label)}</b><span class="muted small grow">${esc(q.topic || "")}</span>${r ? resultChip(r.result) : ""}<b>${r ? fmtMark(r.marks_awarded) : "–"}/${fmtMark(q.max_marks)}</b></div>
@@ -1149,7 +1158,7 @@ async function resultsHtml(h, sub, qs) {
         ${r?.comment ? `<div class="small muted" style="margin:.3rem 0 0 48px">💬 ${esc(r.comment)}</div>` : ""}
         ${s ? `<div class="scheme" style="margin-left:48px"><div class="small muted">Answer</div><div><b>${rich(s.final_answer || "—")}</b></div>${s.worked_solution ? `<div class="small muted" style="margin-top:.4rem">Worked solution</div><div>${rich(s.worked_solution)}</div>` : ""}</div>` : ""}
       </div>`; }).join("")}
-  </div>`;
+  </div>`}`;
 }
 
 /* ======================================================== TUTOR VIEWS */
@@ -1238,7 +1247,7 @@ const TUTOR_VIEWS = {
   async homework() {
     const lessonOf = id => byId("lessons", id);
     const row = (h, sts) => { const subs = sts.map(s => subFor(h.id, s.id)).filter(Boolean); const m = subs.filter(isMarked); const a = m.length ? Math.round(mean(m.map(s => s.total_score / s.total_max * 100))) : null;
-      return `<tr><td><b>${esc(h.title)}</b><div class="small muted">${questionsOf(h.id).length} questions · ${fmtMark(hwTotal(h.id))} marks${h.paper_path ? ` · <span style="color:var(--ok)">📄 paper</span>` : ""}</div></td>
+      return `<tr><td><b>${esc(h.title)}</b><div class="small muted">${questionsOf(h.id).length ? questionsOf(h.id).length + " questions · " : ""}${fmtMark(hwTotal(h.id))} marks${h.paper_path ? ` · <span style="color:var(--ok)">📄 paper</span>` : ""}</div></td>
         <td>${h.completed_offline ? `<span class="chip ok">✓ Done in class</span>` : h.published ? `<span class="chip brand">Assigned</span><div class="small muted">due ${fmtDate(h.due_date)}</div>` : `<span class="chip">Not assigned</span>`}</td>
         <td>${h.published && !h.completed_offline ? `${subs.length}/${sts.length}` : "—"}</td><td>${a == null ? "—" : a + "%"}</td>
         <td style="text-align:right;white-space:nowrap">${h.completed_offline ? `<button class="btn-sm" data-undone="${h.id}">Undo</button>` : h.published ? `<button class="btn-sm" data-unassign="${h.id}">Unassign</button> <button class="btn-sm" data-subs="${h.id}">Submissions</button>` : `<button class="btn-sm btn-primary" data-assign="${h.id}">Assign</button> <button class="btn-sm" data-markdone="${h.id}" title="Done in class without the portal — no marks recorded">Done in class</button>`} <button class="btn-sm" data-edit="${h.id}">Edit</button></td></tr>`; };
@@ -1295,7 +1304,7 @@ const TUTOR_VIEWS = {
 
   async "hw-edit"(id) {
     const isNew = !id || id === "new";
-    const h = isNew ? { class_id: D().classes[0]?.id, title: "", instructions: "", due_date: addDays(7), published: true } : hwOf(id);
+    const h = isNew ? { class_id: D().classes[0]?.id, title: "", instructions: "", due_date: addDays(7), published: true, total_marks: null } : hwOf(id);
     if (!h) return { html: `<div class="card empty">Not found</div>` };
     const qs = isNew ? [] : questionsOf(h.id);
     const schemes = isNew ? [] : await api.getSchemes(h.id);
@@ -1320,15 +1329,19 @@ const TUTOR_VIEWS = {
           <div><label>Due date</label><input type="date" name="due_date" value="${esc(h.due_date || "")}"></div></div>
         <label>Instructions</label><textarea name="instructions" rows="2">${esc(h.instructions || "")}</textarea>
         <div class="grid g2"><div><label>Linked lesson (optional)</label><select name="lesson_id"><option value="">—</option>${lessons.filter(l => l.class_id === h.class_id).map(l => `<option value="${l.id}" ${l.id === h.lesson_id ? "selected" : ""}>${esc(l.title)}</option>`).join("")}</select></div>
-          <div><label>Question paper (PDF) ${h.paper_path ? `<span class="chip ok">uploaded — choose a file to replace</span>` : ""}</label><input type="file" name="paper" accept="application/pdf,image/*"></div></div>
+          <div><label>Total marks</label><input type="number" name="total_marks" min="1" step="0.5" value="${esc(h.total_marks ?? "")}" placeholder="e.g. 20"></div></div>
+        <div class="grid g2">
+          <div><label>📄 Question paper (PDF) ${h.paper_path ? `<span class="chip ok">uploaded — choose a file to replace</span>` : ""}</label><input type="file" name="paper" accept="application/pdf,image/*"><div class="small muted">Students open this when the homework is assigned.</div></div>
+          <div><label>📘 Marking scheme / answers (PDF) ${h.answers_path ? `<span class="chip ok">uploaded — choose a file to replace</span>` : ""}</label><input type="file" name="answers" accept="application/pdf,image/*"><div class="small muted">Stays locked until the student hands in, then unlocks for them automatically.</div></div></div>
         <div class="check-list"><label><input type="checkbox" name="published" ${h.published ? "checked" : ""}> Visible to students and parents</label></div>
       </div>
-      <div class="card"><h2>Questions & marking scheme</h2><p class="muted small" style="margin-top:0">The AI marks each question against this scheme. Answers and worked solutions stay hidden until the student's work is marked.</p>
+      <details class="card" ${qs.length ? "open" : ""}><summary style="cursor:pointer"><b>Type the questions one by one</b> <span class="muted small">(optional — only if you want marks per question and topic-by-topic results)</span></summary>
+        <p class="muted small">If you add questions here, their marks add up to the total, and each answer is shown to the student after they hand in.</p>
         <datalist id="topics">${topics.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
-        <div id="qList">${qs.length ? qs.map(qRow).join("") : qRow({}, 0)}</div>
+        <div id="qList">${qs.map(qRow).join("")}</div>
         <button type="button" id="addQ">＋ Add question</button>
         <span class="muted small" id="qTotal"></span>
-      </div>
+      </details>
       <div class="row" style="margin-top:1rem"><button class="btn-primary" type="submit">Save homework</button><a class="btn" href="#homework">Cancel</a>
         <div class="grow"></div>${isNew ? "" : `<button type="button" class="btn-danger" id="delHw">Delete homework</button>`}</div>
       </form>`,
@@ -1343,14 +1356,16 @@ const TUTOR_VIEWS = {
         $("#hwForm", el).onsubmit = async e => {
           e.preventDefault(); const f = e.target; const btn = f.querySelector("[type=submit]");
           const questions = $$(".qrow", list).map(r => ({ id: r.dataset.qid || null, label: $("[name=label]", r).value.trim(), topic: $("[name=topic]", r).value.trim(), max_marks: num($("[name=max_marks]", r).value), question_text: $("[name=question_text]", r).value.trim(), final_answer: $("[name=final_answer]", r).value.trim(), worked_solution: $("[name=worked_solution]", r).value.trim() }));
-          if (!questions.length) return toast("Add at least one question", true);
+          if (!questions.length && !(num(f.total_marks.value) > 0)) return toast("Enter the total marks (or add the questions)", true);
           if (questions.some(q => !q.label || q.max_marks <= 0)) return toast("Every question needs a label and marks", true);
+          if (isNew && !f.paper.files[0]) return toast("Choose the question paper PDF", true);
           btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Saving…`;
           try {
-            const hw = { id: isNew ? null : h.id, class_id: f.class_id.value, title: f.title.value.trim(), due_date: f.due_date.value || null, instructions: f.instructions.value.trim(), lesson_id: f.lesson_id.value || null, published: f.published.checked, paper_path: h.paper_path || null };
+            const hw = { id: isNew ? null : h.id, class_id: f.class_id.value, title: f.title.value.trim(), due_date: f.due_date.value || null, instructions: f.instructions.value.trim(), lesson_id: f.lesson_id.value || null, published: f.published.checked, paper_path: h.paper_path || null, total_marks: num(f.total_marks.value) || null };
             if (isNew) delete hw.id;
             const paper = f.paper.files[0] || null;
-            await api.saveHomework(hw, questions, paper);
+            const hid = await api.saveHomework(hw, questions, paper);
+            if (f.answers.files[0]) await api.uploadAnswers(hid, f.answers.files[0]);
             await refresh(); toast("Homework saved"); go("homework");
           } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Save homework"; }
         };
@@ -1394,11 +1409,13 @@ const TUTOR_VIEWS = {
     return {
       html: `<p><a href="#hw-subs/${h.id}">← ${esc(h.title)}</a></p>
       <div class="pagehead"><div><h1>${esc(st?.full_name)}</h1><div class="muted">${esc(h.title)} · handed in ${fmtDate(sub.submitted_at)}</div></div>
-        <div class="row">${CONFIG.AI_MARKING ? `<button id="remark" ${busy ? "disabled" : ""}>🤖 ${rs.length ? "Re-run" : "Run"} auto-marking</button>` : `<button id="allFull" type="button">✓ Give full marks to all</button>`}<button class="btn-danger" id="delSub" title="Deletes this submission so the student can hand in again">Delete submission</button></div></div>
+        <div class="row">${CONFIG.AI_MARKING ? `<button id="remark" ${busy ? "disabled" : ""}>🤖 ${rs.length ? "Re-run" : "Run"} auto-marking</button>` : qs.length ? `<button id="allFull" type="button">✓ Give full marks to all</button>` : ""}<button class="btn-danger" id="delSub" title="Deletes this submission so the student can hand in again">Delete submission</button></div></div>
       ${busy ? `<div class="notice" style="margin-bottom:1rem"><span class="spinner"></span> Auto-marking in progress — refreshes automatically.</div>` : ""}
       ${CONFIG.AI_MARKING && sub.status === "error" ? `<div class="notice bad" style="margin-bottom:1rem"><b>Auto-marking failed:</b> ${esc(sub.error_message || "unknown error")}. You can enter marks yourself below, or re-run.</div>` : ""}
-      <div class="card" style="margin-bottom:1rem"><h2>Student's work</h2>${await filesHtml(sub)}</div>
-      <form id="markForm"><div class="card" style="margin-bottom:1rem"><h2>Marks <span class="muted small" id="tot"></span></h2>
+      <div class="card" style="margin-bottom:1rem"><h2>Student's work</h2>${await filesHtml(sub)}
+        <div class="row" style="margin-top:.6rem">${h.paper_path ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(await api.fileUrl("papers", h.paper_path) || "#")}">📄 Question paper</a>` : ""}${h.answers_path ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(await api.fileUrl("answers", h.answers_path) || "#")}">📘 Marking scheme</a>` : ""}</div></div>
+      <form id="markForm">${!qs.length ? `<div class="card" style="margin-bottom:1rem"><h2>Mark</h2>
+        <div class="row" style="align-items:flex-end;gap:.6rem"><div style="width:140px"><label>Score</label><input type="number" name="score" min="0" max="${hwTotal(h.id)}" step="0.5" value="${esc(sub.total_score ?? "")}" required></div><div style="padding-bottom:.6rem;font-size:1.1rem">/ <b>${fmtMark(hwTotal(h.id))}</b></div><button type="button" class="btn-sm" id="fullScore" style="margin-bottom:.4rem">Full marks</button></div></div>` : `<div class="card" style="margin-bottom:1rem"><h2>Marks <span class="muted small" id="tot"></span></h2>
         <div class="table-wrap"><table><tr><th>Q</th><th>Question &amp; answer</th><th style="width:90px">Marks</th><th style="width:150px">Result</th><th>Comment to student</th></tr>
         ${qs.map(q => { const r = rs.find(x => x.question_id === q.id) || { marks_awarded: 0, result: "not_attempted", comment: "" }; const s = sc[q.id];
           return `<tr data-q="${q.id}" data-max="${q.max_marks}"><td><b>${esc(q.label)}</b><div class="small muted">${esc(q.topic || "")}</div></td>
@@ -1406,14 +1423,15 @@ const TUTOR_VIEWS = {
           <td><input type="number" name="m" min="0" max="${q.max_marks}" step="0.5" value="${esc(r.marks_awarded)}"><div class="small muted">of ${fmtMark(q.max_marks)}</div></td>
           <td><select name="r">${["correct", "partial", "incorrect", "not_attempted"].map(x => `<option value="${x}" ${x === r.result ? "selected" : ""}>${{ correct: "Correct", partial: "Partly correct", incorrect: "Incorrect", not_attempted: "Not attempted" }[x]}</option>`).join("")}</select></td>
           <td><textarea name="c" rows="2">${esc(r.comment || "")}</textarea></td></tr>`; }).join("")}
-        </table></div></div>
+        </table></div></div>`}
         <div class="card"><label>Overall feedback</label><textarea name="feedback" rows="3">${esc(sub.overall_feedback || "")}</textarea>
           <label>Things to improve (one per line — shown on the student's dashboard)</label><textarea name="points" rows="3">${esc((sub.improvement_points || []).join("\n"))}</textarea>
-          <div class="row" style="margin-top:1rem"><button class="btn-primary" type="submit">✓ Save & mark as checked</button><span class="muted small">${sub.status === "reviewed" ? "Already checked — saving updates it." : ""}</span></div></div>
+          <div class="row" style="margin-top:1rem"><button class="btn-primary" type="submit">✓ Save & send result</button><span class="muted small">${sub.status === "reviewed" ? "Already checked — saving updates it." : ""}</span></div></div>
       </form>`,
       mount(el) {
         const form = $("#markForm", el);
-        const tot = () => { const t = $$("tr[data-q]", form).reduce((a, tr) => a + num($("[name=m]", tr).value), 0); $("#tot", el).textContent = `· total ${fmtMark(t)}/${fmtMark(hwTotal(h.id))}`; };
+        const tot = () => { const te = $("#tot", el); if (!te) return; const t = $$("tr[data-q]", form).reduce((a, tr) => a + num($("[name=m]", tr).value), 0); te.textContent = `· total ${fmtMark(t)}/${fmtMark(hwTotal(h.id))}`; };
+        const fs = $("#fullScore", el); if (fs) fs.onclick = () => { form.score.value = hwTotal(h.id); };
         $$("tr[data-q]", form).forEach(tr => { const m = $("[name=m]", tr), r = $("[name=r]", tr), max = num(tr.dataset.max);
           m.oninput = () => { const v = num(m.value); r.value = v >= max ? "correct" : v > 0 ? "partial" : (r.value === "not_attempted" ? "not_attempted" : "incorrect"); tot(); }; });
         tot();
@@ -1422,8 +1440,11 @@ const TUTOR_VIEWS = {
           try {
             const rows = $$("tr[data-q]", form).map(tr => ({ question_id: tr.dataset.q, marks_awarded: Math.min(num(tr.dataset.max), Math.max(0, num($("[name=m]", tr).value))), result: $("[name=r]", tr).value, comment: $("[name=c]", tr).value.trim() }));
             const points = form.points.value.split("\n").map(x => x.trim()).filter(Boolean);
-            await api.saveResults(sub.id, rows, form.feedback.value.trim(), points, "reviewed");
-            await refresh(); toast("Saved — marks are visible to the student and parent"); render();
+            const max = hwTotal(h.id);
+            const totals = !qs.length ? { score: Math.min(max, Math.max(0, num(form.score.value))), max } : null;
+            if (totals && !(max > 0)) throw new Error("This homework has no total marks — set them with Edit homework first.");
+            await api.saveResults(sub.id, rows, form.feedback.value.trim(), points, "reviewed", totals);
+            await refresh(); toast("Saved — the result is now visible to the student and parent"); render();
           } catch (err) { toast(err.message, true); btn.disabled = false; }
         };
         const full = $("#allFull", el); if (full) full.onclick = () => { $$("tr[data-q]", form).forEach(tr => { $("[name=m]", tr).value = tr.dataset.max; $("[name=r]", tr).value = "correct"; }); tot(); };

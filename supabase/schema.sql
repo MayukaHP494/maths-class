@@ -77,6 +77,8 @@ alter table public.classes add column if not exists start_date date;
 alter table public.classes add column if not exists exam_date date;
 alter table public.classes add column if not exists join_code text unique default upper(substr(md5(random()::text), 1, 6));
 alter table public.students add column if not exists parent_code text unique default upper(substr(md5(random()::text), 1, 6));
+alter table public.homeworks add column if not exists answers_path text;
+alter table public.homeworks add column if not exists total_marks numeric;
 alter table public.homeworks add column if not exists completed_offline boolean not null default false;
 
 -- Answers + worked solutions live in their own table so students only
@@ -238,7 +240,7 @@ grant execute on all functions in schema public to authenticated, service_role;
 -- submissions/<student_id>/<homework_id>/<f>  students' answer scans
 
 insert into storage.buckets (id, name, public)
-values ('papers', 'papers', false), ('submissions', 'submissions', false)
+values ('papers', 'papers', false), ('submissions', 'submissions', false), ('answers', 'answers', false)
 on conflict (id) do nothing;
 
 drop policy if exists "papers read"   on storage.objects;
@@ -263,3 +265,14 @@ create policy "subs upload" on storage.objects for insert to authenticated
 create policy "subs tutor" on storage.objects for all to authenticated
   using (bucket_id = 'submissions' and public.is_tutor())
   with check (bucket_id = 'submissions' and public.is_tutor());
+
+-- answers/<homework_id>/<file>: marking-scheme PDFs, unlocked once the student hands in
+drop policy if exists "answers read"  on storage.objects;
+drop policy if exists "answers tutor" on storage.objects;
+create policy "answers read" on storage.objects for select to authenticated
+  using (bucket_id = 'answers' and (public.is_tutor()
+    or (storage.foldername(name))[1] in (select homework_id::text from public.submissions where student_id in (select public.my_student_ids()))
+    or (storage.foldername(name))[1] in (select id::text from public.homeworks where published and completed_offline and class_id in (select public.my_class_ids()))));
+create policy "answers tutor" on storage.objects for all to authenticated
+  using (bucket_id = 'answers' and public.is_tutor())
+  with check (bucket_id = 'answers' and public.is_tutor());
