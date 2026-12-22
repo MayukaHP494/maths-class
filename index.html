@@ -213,6 +213,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .sd-hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem}
 .sd-h{justify-content:center;padding:.55em 0;font-size:.82rem;font-weight:600;border-radius:9px;color:#56607a}
 .sd-h.on{background:#1f9d55;border-color:#1f9d55;color:#fff}.sd-h:disabled{cursor:default}
+.sd-table tr.sd-zero td{color:#a0a6b8}
 .sd-today{font-size:1rem}.sd-today b{font-size:1.4rem;color:#0A2A66}
 .sd-heat{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
 .sd-heat div{display:flex;flex-direction:column;align-items:center;gap:2px}.sd-heat i{display:block;width:100%;height:34px;border-radius:5px}.sd-heat span{font-size:.7rem;color:var(--muted)}
@@ -958,7 +959,7 @@ async function render() {
     ? [["overview", "home", "Overview"], ["homework", "sheet", "Homework"], ["marking", "check", "Marking"], ["people", "people", "Students & parents"], ["syllabus", "book", "Syllabus & sessions"]]
     : [["dashboard", "chart", "Dashboard"], ["homework", "sheet", "Homework"], ["progress", "book", "Class progress"], ...(myChildren().some(isAL) ? [["marks", "target", "Paper marks"], ["study", "clock", "Daily target"]] : [])];
   if (!S.route.view) S.route.view = NAV[0][0];
-  const active = { "study": role === "tutor" ? "people" : "study", "marksd": role === "tutor" ? "people" : "marks", "hw": "homework", "hw-edit": "homework", "hw-subs": "homework", "sub": "marking", "class": "overview", "student": "people" }[S.route.view] || S.route.view;
+  const active = { "study": role === "tutor" ? "people" : "study", "studyd": role === "tutor" ? "people" : "study", "marksd": role === "tutor" ? "people" : "marks", "hw": "homework", "hw-edit": "homework", "hw-subs": "homework", "sub": "marking", "class": "overview", "student": "people" }[S.route.view] || S.route.view;
   root.innerHTML = `
     <header class="top">
       <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="3" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><div class="bn"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div></div>
@@ -1492,8 +1493,32 @@ function studyView(st, backLink) {
     <div class="grid g2" style="margin-bottom:1rem">
       <div class="card"><h2>🗓 Weekly — last 12 weeks</h2>${barsSvg(weeks, { W: 520 })}</div>
       <div class="card"><h2>📆 Monthly — last 6 months</h2>${barsSvg(months, { W: 520 })}</div></div>
-    <div class="card" style="margin-bottom:1rem"><h2>⏰ When ${curRole() === "student" ? "you study" : "they study"} most</h2><p class="small muted" style="margin-top:0">Darker = studied in that hour on more days (hours 0–23).</p>${heat}</div>`,
+    <div class="card" style="margin-bottom:1rem"><h2>⏰ When ${curRole() === "student" ? "you study" : "they study"} most</h2><p class="small muted" style="margin-top:0">Darker = studied in that hour on more days (hours 0–23).</p>${heat}</div>
+    <div class="row" style="justify-content:flex-end;margin-bottom:1rem"><a class="btn btn-primary" href="#studyd${curRole() === "tutor" ? "/" + st.id : ""}">More details →</a></div>`,
     mount(el) { bindChildBar(el); const inp = $("#sdDate", el); if (inp) inp.onchange = () => { if (inp.value) { S.studyDay = inp.value > today ? today : inp.value; render(); } }; } };
+}
+
+const fmtRanges = set => { const hs = [...set].sort((a, b) => a - b), out = []; hs.forEach(h => { const last = out[out.length - 1]; if (last && last[1] === h) last[1] = h + 1; else out.push([h, h + 1]); });
+  const f = x => `${((x + 11) % 12) + 1}${x < 12 || x === 24 ? "am" : "pm"}`; return out.map(([a, b]) => `${f(a)}–${f(b)}`); };
+function studyDetailView(st) {
+  if (!st || !isAL(st)) return { html: `<div class="card empty">Daily target is for A/L students.</div>` };
+  const today = todayStr(), map = studyMap(st.id), hrs = d => (map[d] ? map[d].size : 0);
+  const days = Object.keys(map).filter(d => map[d].size).sort();
+  const back = `<p><a href="#study${curRole() === "tutor" ? "/" + st.id : ""}">← Daily target</a></p>`;
+  if (!days.length) return { html: `${curRole() === "parent" ? childBar() : ""}${back}<div class="pagehead"><div><h1>Study record</h1><div class="muted">${esc(st.full_name)}</div></div></div><div class="card empty">No study hours ticked yet.</div>`, mount: bindChildBar };
+  const months = {};
+  for (let d = today; d >= days[0]; d = shiftDay(d, -1)) (months[d.slice(0, 7)] = months[d.slice(0, 7)] || []).push(d);
+  const html = Object.entries(months).map(([m, list]) => {
+    const tot = list.reduce((a, d) => a + hrs(d), 0), studied = list.filter(d => hrs(d)).length;
+    const name = dayObj(m + "-01").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.5rem"><h2 style="margin:0">${name}</h2>
+      <span class="small muted">Total <b style="color:#0A2A66">${tot} h</b> · studied on ${studied} of ${list.length} days · avg ${Math.round(tot / list.length * 10) / 10} h/day</span></div>
+      <div class="table-wrap" style="margin-top:.6rem"><table class="pm-table sd-table"><tr><th>Date</th><th>Day</th><th class="num">Hours</th><th>Time studied</th></tr>
+      ${list.map(d => { const h = hrs(d), dd = dayObj(d); return `<tr class="${h ? "" : "sd-zero"}"><td><b>${fmtDate(d)}</b></td><td class="muted">${dd.toLocaleDateString("en-GB", { weekday: "short" })}</td>
+        <td class="num"><span class="pm-pill ${h >= 6 ? "ok" : h >= 3 ? "warn" : h ? "bad" : ""}">${h}</span></td><td class="small">${h ? fmtRanges(map[d]).join(", ") : "—"}</td></tr>`; }).join("")}</table></div></div>`;
+  }).join("");
+  const allT = days.reduce((a, d) => a + hrs(d), 0);
+  return { html: `${curRole() === "parent" ? childBar() : ""}${back}<div class="pagehead"><div><h1>Study record</h1><div class="muted">${esc(st.full_name)} · ${allT} hours since ${fmtDate(days[0])}</div></div></div>${html}`, mount: bindChildBar };
 }
 document.addEventListener("click", async e => {
   const h = e.target.closest("[data-sdh]"), d = e.target.closest("[data-sdday]");
@@ -1595,6 +1620,7 @@ function dashboardHtml(st, backLink, noPace) {
 
 const FAMILY_VIEWS = {
   async study() { const st = currentChild(); if (!st) return noChild(); return studyView(st); },
+  async studyd() { const st = currentChild(); if (!st) return noChild(); return studyDetailView(st); },
   async marksd(id) { return marksDetailView(id); },
   async marks() {
     const st = currentChild(); if (!st) return noChild();
@@ -1864,6 +1890,7 @@ const realStudentsIn = cid => studentsIn(cid).filter(s => !s.is_test);
 const TEST_CHIP = `<span class="chip" style="background:#f3e8ff;color:#6b21a8">🧪 TEST</span>`;
 
 const TUTOR_VIEWS = {
+  async studyd(id) { return studyDetailView(studentOf(id)); },
   async study(id) { const st = studentOf(id); return studyView(st, `<p><a href="#student/${id}">← ${esc(st?.full_name || "Student")}</a></p>`); },
   async marksd(id) { return marksDetailView(id); },
   async overview() {
