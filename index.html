@@ -200,7 +200,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .pp-papers button span{font-size:.78rem;font-weight:600;color:var(--muted)}
 .pp-papers button.on{background:#0A2A66;color:#fff;border-color:#0A2A66}.pp-papers button.on span{color:#9fdcff}
 .pp-list{display:grid;gap:.8rem}
-.pp-si{font-family:"Noto Sans Sinhala","Iskoola Pota","Nirmala UI",system-ui,sans-serif;font-size:1.02rem}
+.pp-si{font-family:"Noto Sans Sinhala","Noto Sans Sinhala Variable","Iskoola Pota","Nirmala UI",system-ui,sans-serif;font-size:1.02rem}
 .pp-q{border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem}
 .pp-count{font-weight:800;color:#0A2A66;background:#eef2fa;border-radius:8px;padding:.15em .6em}.pp-count.full{background:var(--ok-2);color:var(--ok)}
 .pp-bar{height:6px;background:#e9edf5;border-radius:99px;margin:.5rem 0 .65rem;overflow:hidden}.pp-bar i{display:block;height:100%;background:linear-gradient(90deg,#1f9d55,#4cc38a)}
@@ -281,6 +281,7 @@ nav.side a span{background:linear-gradient(90deg,#ffffff,#cfe6ff);-webkit-backgr
 nav.side a.on span{background:linear-gradient(90deg,#ffffff,var(--sky));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
 @media(max-width:800px){nav.side{background:var(--navy)} nav.side a.on{box-shadow:inset 0 -3px 0 var(--sky)}}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sinhala@5/index.css">
 </head>
 <body>
 <div id="root"><div class="login-wrap"><div class="spinner"></div></div></div>
@@ -1346,9 +1347,9 @@ function practiceHtml(st) {
   const paperTabs = `<div class="pp-papers">${papers.map(([k, l]) => { const n = practiceDone(st.id, subj, k).size; return `<button class="${k === paper ? "on" : ""}" data-pppaper="${k}">${l}<span>${n} / ${totalAll}</span></button>`; }).join("")}</div>`;
   const qs = cfg.items.map(([q, label, en]) => {
     const n = PP_YEARS.filter(y => done.has(q + "-" + y)).length, pctv = Math.round(n / PP_YEARS.length * 100);
-    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><div><b class="pp-si">${esc(label)}</b>${en ? ` <span class="small muted">${esc(en)}</span>` : ""}</div><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
+    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><div><b class="pp-si">${esc(label)}</b></div><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
       <div class="pp-bar"><i style="width:${pctv}%"></i></div>
-      <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(en || label)}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
+      <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(label)}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
   }).join("");
   return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
     <div class="small muted">${cfg.note}${ed ? " Tap a year when you've finished that question — it turns green." : ""}</div></div></div>
