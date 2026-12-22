@@ -179,7 +179,10 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .pm-tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}
 .pm-tabs button{border-radius:99px;padding:.5em 1.1em;font-weight:600}
 .pm-tabs button.on{background:var(--grad);color:#fff;border-color:transparent}
-.pm-grid{align-items:start}
+.pm-grid{display:flex;flex-direction:column;gap:1rem}
+.pm-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem;align-items:start;margin-top:.4rem}
+@media (max-width:900px){.pm-body{grid-template-columns:1fr}}
+.pm-table td,.pm-table th{padding:.45rem .5rem;white-space:nowrap}.pm-table td.num,.pm-table th.num{text-align:right}
 .pm-legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:.3rem}
 .pm-legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:.35em;vertical-align:middle}
 .pm-list{margin-top:.6rem;border-top:1px solid var(--line)}
@@ -1185,10 +1188,12 @@ function marksChart(list, subj) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Paper marks">${g}${series}${labels}</svg>${legend}`;
 }
 function marksList(list, st) {
-  const ed = canEditMarks(st);
-  return list.length ? `<div class="pm-list">${list.slice().reverse().map(m => `<div class="pm-row"><div class="grow"><b>${esc(m.title)}</b> <span class="small muted">${esc(m.taken_on ? fmtDate(m.taken_on) : "")}</span></div>
-    <span class="small muted">${m.subject === "cm" ? `${fmtMark(+m.total)} / ${fmtMark(+m.total_max || 100)}` : `MCQ ${fmtMark(+m.mcq)}/50 · Essay ${fmtMark(+m.essay)}/50`}</span>
-    <b class="pm-tot">${markPct(m)}${m.subject === "cm" && (+m.total_max || 100) !== 100 ? "%" : ""}</b>${ed ? `<button class="btn-sm btn-danger" data-delmark="${m.id}" title="Delete">✕</button>` : ""}</div>`).join("")}</div>` : "";
+  const ed = canEditMarks(st), cm = list[0]?.subject === "cm";
+  if (!list.length) return `<div class="empty small">Marks you add appear here.</div>`;
+  return `<div class="table-wrap"><table class="pm-table"><tr><th>Paper</th><th>Date</th>${cm ? `<th class="num">Mark</th>` : `<th class="num">MCQ /50</th><th class="num">Essay /50</th>`}<th class="num">Total</th>${ed ? "<th></th>" : ""}</tr>
+    ${list.slice().reverse().map(m => `<tr><td><b>${esc(m.title)}</b></td><td class="small muted">${esc(m.taken_on ? fmtDate(m.taken_on) : "—")}</td>
+      ${cm ? `<td class="num">${fmtMark(+m.total)} / ${fmtMark(+m.total_max || 100)}</td>` : `<td class="num">${fmtMark(+m.mcq)}</td><td class="num">${fmtMark(+m.essay)}</td>`}
+      <td class="num"><b class="pm-tot">${markPct(m)}</b></td>${ed ? `<td style="text-align:right"><button class="btn-sm btn-danger" data-delmark="${m.id}" title="Delete">✕</button></td>` : ""}</tr>`).join("")}</table></div>`;
 }
 function paperMarksHtml(st) {
   if (!isAL(st)) return "";
@@ -1197,10 +1202,10 @@ function paperMarksHtml(st) {
   const block = (kind, title, hint) => { const list = marksOf(st.id, subj, kind); const avg = list.length ? Math.round(list.reduce((a, m) => a + markPct(m), 0) / list.length) : null; const last = list.length ? markPct(list[list.length - 1]) : null;
     return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:.5rem"><div><h2 style="margin:0">${title}</h2><div class="small muted">${hint}</div></div>${ed ? `<button class="btn-sm btn-primary" data-addmark="${st.id}|${subj}|${kind}">＋ Add mark</button>` : ""}</div>
       ${list.length ? `<div class="row small" style="gap:1rem;margin:.6rem 0 .2rem"><span>Papers: <b>${list.length}</b></span><span>Average: <b>${avg}</b></span><span>Latest: <b>${last}</b></span></div>` : ""}
-      ${marksChart(list, subj)}${marksList(list, st)}</div>`; };
+      <div class="pm-body"><div>${marksChart(list, subj)}</div><div>${marksList(list, st)}</div></div></div>`; };
   return `<div class="pm" id="pm-${st.id}">
     <div class="pm-tabs" role="tablist">${SUBJECTS.map(([k, l]) => `<button role="tab" class="${k === subj ? "on" : ""}" data-pmsub="${k}">${l}</button>`).join("")}</div>
-    <div class="grid g2 pm-grid">${block("past", "📜 Past paper marks", sname + " · past A/L papers")}${block("model", "📝 Class & model paper marks", sname + " · class papers and model papers")}</div></div>`;
+    <div class="pm-grid">${block("past", "📜 Past paper marks", sname + " · past A/L papers")}${block("model", "📝 Class & model paper marks", sname + " · class papers and model papers")}</div></div>`;
 }
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-pmsub]"), add = e.target.closest("[data-addmark]"), del = e.target.closest("[data-delmark]");
