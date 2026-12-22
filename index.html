@@ -177,6 +177,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .h-form{color:var(--ink);padding:1.4rem 1.5rem}
 .h-foot{background:#071d48;color:#b9c8e8;padding:1.4rem 0;font-size:.9rem}
 .pm-tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}
+.pm-grid .card svg{display:block}
 .pm-tabs button{border-radius:99px;padding:.5em 1.1em;font-weight:600}
 .pm-tabs button.on{background:var(--grad);color:#fff;border-color:transparent}
 .pm-grid{display:flex;flex-direction:column;gap:1rem}
@@ -188,6 +189,10 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .pm-list{margin-top:.6rem;border-top:1px solid var(--line)}
 .pm-row{display:flex;align-items:center;gap:.7rem;padding:.5rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pm-tot{min-width:2.4em;text-align:right;color:#0A2A66;font-size:1.05rem}
+.pm-tabs a.btn{border-radius:99px;padding:.5em 1.1em;font-weight:600;text-decoration:none}
+.pm-tabs a.btn.on{background:var(--grad);color:#fff;border-color:transparent}
+.pm-pill{display:inline-block;min-width:2.8em;text-align:center;padding:.15em .5em;border-radius:8px;font-weight:800;background:#eef2fa;color:#0A2A66}
+.pm-pill.ok{background:var(--ok-2);color:var(--ok)}.pm-pill.warn{background:var(--warn-2);color:var(--warn)}.pm-pill.bad{background:#fde8e8;color:#c22}
 .pm-sum{border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;display:flex;flex-direction:column}
 .pm-big{font-size:1.9rem;font-weight:800;color:#0A2A66;line-height:1.1;margin-top:.3rem}
 .h-foot a{color:#fff}
@@ -318,7 +323,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v9", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v10", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -565,10 +570,13 @@ function seedDemo() {
   const als = { id: newId(), parent_code: newCode(), full_name: "A/L student", class_id: alc.id, user_id: alu.id }; db.students.push(als);
   db.marks = [];
   const M = (subject, kind, title, days, v) => db.marks.push({ id: newId(), student_id: als.id, subject, kind, title, taken_on: addDays(days), ...v, created_at: new Date().toISOString() });
-  M("cm", "past", "2019 A/L", -40, { total: 52, total_max: 100 }); M("cm", "past", "2020 A/L", -26, { total: 58, total_max: 100 }); M("cm", "past", "2021 A/L", -12, { total: 64, total_max: 100 });
-  M("cm", "model", "Model paper 1", -33, { total: 47, total_max: 100 }); M("cm", "model", "Model paper 2", -19, { total: 55, total_max: 100 });
-  M("phys", "past", "2020 A/L", -30, { mcq: 31, essay: 24 }); M("phys", "past", "2021 A/L", -15, { mcq: 35, essay: 27 }); M("phys", "model", "Model paper 1", -8, { mcq: 33, essay: 29 });
-  M("chem", "past", "2020 A/L", -28, { mcq: 29, essay: 22 }); M("chem", "past", "2022 A/L", -10, { mcq: 34, essay: 26 });
+  const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
+  for (let k = 0; k < 22; k++) { const g = k * 1.3; const p = Math.min(98, rnd(38, 52) + g), a = Math.min(98, rnd(32, 48) + g); M("cm", "past", `${2000 + k} A/L`, -170 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
+  for (let k = 0; k < 21; k++) { const g = k * 1.4; const p = Math.min(98, rnd(35, 50) + g), a = Math.min(98, rnd(30, 46) + g); M("cm", "model", `Model paper ${k + 1}`, -165 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
+  for (let k = 0; k < 12; k++) { const mc = Math.min(50, rnd(24, 32) + Math.round(k * .7)), es = Math.min(50, rnd(18, 27) + Math.round(k * .6)); M("phys", "past", `${2012 + k} A/L`, -120 + k * 9, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
+  for (let k = 0; k < 8; k++) { const mc = Math.min(50, rnd(26, 33) + k), es = Math.min(50, rnd(20, 28) + k); M("phys", "model", `Model paper ${k + 1}`, -100 + k * 11, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
+  for (let k = 0; k < 10; k++) { const mc = Math.min(50, rnd(22, 30) + k), es = Math.min(50, rnd(17, 25) + Math.round(k * .8)); M("chem", "past", `${2014 + k} A/L`, -110 + k * 10, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
+  for (let k = 0; k < 6; k++) { const mc = Math.min(50, rnd(25, 31) + k), es = Math.min(50, rnd(19, 26) + k); M("chem", "model", `Model paper ${k + 1}`, -90 + k * 13, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
   return db;
 }
 
@@ -906,7 +914,7 @@ async function render() {
     ? [["overview", "home", "Overview"], ["homework", "sheet", "Homework"], ["marking", "check", "Marking"], ["people", "people", "Students & parents"], ["syllabus", "book", "Syllabus & sessions"]]
     : [["dashboard", "chart", "Dashboard"], ["homework", "sheet", "Homework"], ["progress", "book", "Class progress"], ...(myChildren().some(isAL) ? [["marks", "target", "Paper marks"]] : [])];
   if (!S.route.view) S.route.view = NAV[0][0];
-  const active = { "hw": "homework", "hw-edit": "homework", "hw-subs": "homework", "sub": "marking", "class": "overview", "student": "people" }[S.route.view] || S.route.view;
+  const active = { "marksd": role === "tutor" ? "people" : "marks", "hw": "homework", "hw-edit": "homework", "hw-subs": "homework", "sub": "marking", "class": "overview", "student": "people" }[S.route.view] || S.route.view;
   root.innerHTML = `
     <header class="top">
       <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="3" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><div class="bn"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div></div>
@@ -1169,63 +1177,111 @@ const noChild = () => ({ html: `<div class="card empty">No student is linked to 
 /* ======================================================= A/L PAPER MARKS */
 const isAL = st => !!st && classOf(st.class_id)?.level === "al";
 const SUBJECTS = [["cm", "Combined Mathematics"], ["phys", "Physics"], ["chem", "Chemistry"]];
+const subjName = k => (SUBJECTS.find(x => x[0] === k) || [, k])[1];
+const PARTS = { cm: [["pure", "Pure (Paper I)", 100, "#5CC8FF"], ["applied", "Applied (Paper II)", 100, "#e0a100"]], phys: [["mcq", "MCQ", 50, "#5CC8FF"], ["essay", "Essay", 50, "#e0a100"]], chem: [["mcq", "MCQ", 50, "#5CC8FF"], ["essay", "Essay", 50, "#e0a100"]] };
 S.pmSubject = "cm";
-const markPct = m => m.subject === "cm" ? Math.round((+m.total || 0) / (+m.total_max || 100) * 100) : Math.round(((+m.mcq || 0) + (+m.essay || 0)));
-const marksOf = (sid, subj, kind) => (D().marks || []).filter(m => m.student_id === sid && m.subject === subj && m.kind === kind).sort((a, b) => (a.taken_on || "").localeCompare(b.taken_on || "") || (a.created_at || "").localeCompare(b.created_at || ""));
+const r1 = v => Math.round(v * 10) / 10;
+const markPct = m => {
+  if (m.subject === "cm") { if (m.pure != null && m.applied != null) return r1((+m.pure + +m.applied) / 2); return r1((+m.total || 0) / (+m.total_max || 100) * 100); }
+  return r1((+m.mcq || 0) + (+m.essay || 0));
+};
+const marksOf = (sid, subj, kind) => (D().marks || []).filter(m => m.student_id === sid && m.subject === subj && (!kind || m.kind === kind)).sort((a, b) => (a.taken_on || "").localeCompare(b.taken_on || "") || (a.created_at || "").localeCompare(b.created_at || ""));
 const canEditMarks = st => !S.preview && (S.user.role === "tutor" || (S.user.role === "student" && st.user_id === S.user.id));
-function marksChart(list, subj) {
+const avgOf = arr => arr.length ? r1(arr.reduce((a, b) => a + b, 0) / arr.length) : null;
+function marksChart(list, subj, big) {
   if (!list.length) return `<div class="empty">No marks yet.</div>`;
-  const W = 600, H = 230, P = { l: 70, r: 52, t: 22, b: 44 }, iw = W - P.l - P.r, ih = H - P.t - P.b;
-  const x = i => P.l + (list.length === 1 ? iw / 2 : i * iw / (list.length - 1)), y = v => P.t + ih - v / 100 * ih;
+  const n = list.length, W = 900, H = big ? 260 : 220, P = { l: 40, r: 30, t: 22, b: n > 12 ? 58 : 44 }, iw = W - P.l - P.r, ih = H - P.t - P.b;
+  const x = i => P.l + (n === 1 ? iw / 2 : i * iw / (n - 1)), y = v => P.t + ih - Math.max(0, Math.min(100, v)) / 100 * ih;
   let g = ""; [0, 25, 50, 75, 100].forEach(v => g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e8f0"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7089">${v}</text>`);
-  const line = (vals, col, dash, w) => `<path d="${vals.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linejoin="round"/>` + vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${w > 2 ? 5 : 3.5}" fill="#fff" stroke="${col}" stroke-width="2"/>`).join("");
-  const tot = list.map(markPct);
+  const dotR = n > 25 ? 2.6 : n > 12 ? 3.2 : 4.5;
+  const line = (vals, col, dash, w) => `<path d="${vals.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linejoin="round"/>` + (w > 2 ? vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${dotR}" fill="#fff" stroke="${col}" stroke-width="2"><title>${esc(list[i].title)}: ${v}</title></circle>`).join("") : "");
+  const tot = list.map(markPct), av = avgOf(tot);
   let series = "";
-  if (subj !== "cm") { series += line(list.map(m => (+m.mcq || 0) * 2), "#5CC8FF", "5 4", 2) + line(list.map(m => (+m.essay || 0) * 2), "#e0a100", "5 4", 2); }
-  series += line(tot, "#0A2A66", "", 2.8);
-  const labels = list.map((m, i) => `<text x="${x(i)}" y="${y(tot[i]) - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="#0A2A66">${tot[i]}</text><text x="${x(i)}" y="${H - 24}" text-anchor="middle" font-size="10.5" fill="#6b7089">${esc(m.title.length > 14 ? m.title.slice(0, 13) + "…" : m.title)}</text><text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#9aa0b4">${esc(m.taken_on ? fmtShort(m.taken_on) : "")}</text>`).join("");
-  const legend = subj === "cm" ? "" : `<div class="pm-legend"><span><i style="background:#0A2A66"></i>Total /100</span><span><i style="background:#5CC8FF"></i>MCQ (as %)</span><span><i style="background:#e0a100"></i>Essay (as %)</span></div>`;
+  if (big) PARTS[subj].forEach(([k, , max, col]) => { if (list.some(m => m[k] != null)) series += line(list.map(m => (+m[k] || 0) * 100 / max), col, "5 4", 1.6); });
+  series += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(av)}" y2="${y(av)}" stroke="#1f9d55" stroke-dasharray="3 4" stroke-width="1.3"/><text x="${W - P.r}" y="${y(av) - 5}" text-anchor="end" font-size="10.5" fill="#1f9d55" font-weight="700">avg ${av}</text>`;
+  const area = `M${x(0)},${y(tot[0])} ${tot.map((v, i) => `L${x(i)},${y(v)}`).join(" ")} L${x(n - 1)},${y(0)} L${x(0)},${y(0)} Z`;
+  series = `<path d="${area}" fill="#5CC8FF" opacity=".12"/>` + series + line(tot, "#0A2A66", "", 2.6);
+  const step = Math.ceil(n / (big ? 14 : 8));
+  const short = t => t.replace(/^Model paper\s*/i, "M").replace(/\s*A\/L$/i, "");
+  const labels = list.map((m, i) => {
+    const showV = n <= 12 || i === n - 1, showX = i % step === 0 || i === n - 1;
+    return (showV ? `<text x="${x(i)}" y="${y(tot[i]) - 9}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0A2A66">${tot[i]}</text>` : "") +
+      (showX ? (n > 12 ? `<text transform="translate(${x(i)},${H - P.b + 14}) rotate(-35)" text-anchor="end" font-size="10" fill="#6b7089">${esc(short(m.title))}</text>` : `<text x="${x(i)}" y="${H - 24}" text-anchor="middle" font-size="10.5" fill="#6b7089">${esc(m.title.length > 14 ? m.title.slice(0, 13) + "…" : m.title)}</text><text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#9aa0b4">${esc(m.taken_on ? fmtShort(m.taken_on) : "")}</text>`) : "");
+  }).join("");
+  const legend = `<div class="pm-legend"><span><i style="background:#0A2A66"></i>${subj === "cm" ? "Final mark" : "Total /100"}</span>${big ? PARTS[subj].map(([, l, max, col]) => `<span><i style="background:${col}"></i>${l}${max === 50 ? " (as %)" : ""}</span>`).join("") : ""}<span><i style="background:#1f9d55"></i>Average</span></div>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Paper marks">${g}${series}${labels}</svg>${legend}`;
 }
-function marksList(list, st) {
-  const ed = canEditMarks(st), cm = list[0]?.subject === "cm";
-  if (!list.length) return `<div class="empty small">Marks you add appear here.</div>`;
-  return `<div class="table-wrap"><table class="pm-table"><tr><th>Paper</th><th>Date</th>${cm ? `<th class="num">Mark</th>` : `<th class="num">MCQ /50</th><th class="num">Essay /50</th>`}<th class="num">Total</th>${ed ? "<th></th>" : ""}</tr>
-    ${list.slice().reverse().map(m => `<tr><td><b>${esc(m.title)}</b></td><td class="small muted">${esc(m.taken_on ? fmtDate(m.taken_on) : "—")}</td>
-      ${cm ? `<td class="num">${fmtMark(+m.total)} / ${fmtMark(+m.total_max || 100)}</td>` : `<td class="num">${fmtMark(+m.mcq)}</td><td class="num">${fmtMark(+m.essay)}</td>`}
-      <td class="num"><b class="pm-tot">${markPct(m)}</b></td>${ed ? `<td style="text-align:right"><button class="btn-sm btn-danger" data-delmark="${m.id}" title="Delete">✕</button></td>` : ""}</tr>`).join("")}</table></div>`;
+function markForm(subj) {
+  return subj === "cm"
+    ? `<div class="grid g2"><div><label>Pure maths — Paper I (out of 100)</label><input name="pure" type="number" step="0.5" min="0" max="100" required></div><div><label>Applied maths — Paper II (out of 100)</label><input name="applied" type="number" step="0.5" min="0" max="100" required></div></div><p class="small muted" style="margin:.3rem 0 0">Final mark = average of the two papers, worked out for you.</p>`
+    : `<div class="grid g2"><div><label>MCQ mark (out of 50)</label><input name="mcq" type="number" step="0.5" min="0" max="50" required></div><div><label>Essay mark (out of 50)</label><input name="essay" type="number" step="0.5" min="0" max="50" required></div></div><p class="small muted" style="margin:.3rem 0 0">Total = MCQ + Essay (out of 100), worked out for you.</p>`;
 }
 function paperMarksHtml(st) {
   if (!isAL(st)) return "";
   const subj = S.pmSubject, ed = canEditMarks(st);
-  const sname = SUBJECTS.find(x => x[0] === subj)[1];
-  const block = (kind, title, hint) => { const list = marksOf(st.id, subj, kind); const avg = list.length ? Math.round(list.reduce((a, m) => a + markPct(m), 0) / list.length) : null; const last = list.length ? markPct(list[list.length - 1]) : null;
-    return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:.5rem"><div><h2 style="margin:0">${title}</h2><div class="small muted">${hint}</div></div>${ed ? `<button class="btn-sm btn-primary" data-addmark="${st.id}|${subj}|${kind}">＋ Add mark</button>` : ""}</div>
-      ${list.length ? `<div class="row small" style="gap:1rem;margin:.6rem 0 .2rem"><span>Papers: <b>${list.length}</b></span><span>Average: <b>${avg}</b></span><span>Latest: <b>${last}</b></span></div>` : ""}
-      <div class="pm-body"><div>${marksChart(list, subj)}</div><div>${marksList(list, st)}</div></div></div>`; };
+  const all = marksOf(st.id, subj);
+  const block = (kind, title) => { const list = marksOf(st.id, subj, kind); const tot = list.map(markPct);
+    return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:.5rem"><div><h2 style="margin:0">${title}</h2>
+      ${list.length ? `<div class="small muted">${list.length} paper${list.length === 1 ? "" : "s"} · average <b>${avgOf(tot)}</b> · best <b>${Math.max(...tot)}</b> · latest <b>${tot[tot.length - 1]}</b></div>` : `<div class="small muted">${subjName(subj)}</div>`}</div>
+      ${ed ? `<button class="btn-sm" data-addmark="${st.id}|${subj}|${kind}">＋ Add mark</button>` : ""}</div>${marksChart(list, subj)}</div>`; };
   return `<div class="pm" id="pm-${st.id}">
-    <div class="pm-tabs" role="tablist">${SUBJECTS.map(([k, l]) => `<button role="tab" class="${k === subj ? "on" : ""}" data-pmsub="${k}">${l}</button>`).join("")}</div>
-    <div class="pm-grid">${block("past", "📜 Past paper marks", sname + " · past A/L papers")}${block("model", "📝 Class & model paper marks", sname + " · class papers and model papers")}</div></div>`;
+    <div class="row" style="justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap">
+      <div class="pm-tabs" role="tablist" style="margin:0">${SUBJECTS.map(([k, l]) => `<button role="tab" class="${k === subj ? "on" : ""}" data-pmsub="${k}">${l}</button>`).join("")}</div>
+      <a class="btn btn-primary" href="#marksd/${st.id}~${subj}">More details →</a></div>
+    <div class="pm-grid">${block("past", "📜 Past paper marks")}${block("model", "📝 Class & model paper marks")}</div>
+    ${all.length ? "" : `<p class="small muted">No ${subjName(subj)} marks yet.${ed ? " Use ＋ Add mark after each paper." : ""}</p>`}</div>`;
+}
+function marksDetailView(id) {
+  const [sid, subj = "cm"] = (id || "").split("~");
+  const st = studentOf(sid);
+  if (!st || !isAL(st)) return { html: `<div class="card empty">Not found.</div>` };
+  const ed = canEditMarks(st), parts = PARTS[subj];
+  const all = marksOf(sid, subj), tot = all.map(markPct);
+  const kpi = (l, v, sub, col) => `<div class="card kpi"><div class="l">${l}</div><div class="v" ${col ? `style="color:var(--${col})"` : ""}>${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+  const avg = avgOf(tot), best = all.length ? all[tot.indexOf(Math.max(...tot))] : null;
+  const k5 = Math.min(5, Math.floor(tot.length / 2));
+  const trend = k5 >= 2 ? r1(avgOf(tot.slice(-k5)) - avgOf(tot.slice(0, k5))) : null;
+  const partAvg = ([k, l, max]) => { const v = all.filter(m => m[k] != null).map(m => +m[k]); const a = avgOf(v); return kpi(`Average ${l}`, a == null ? "—" : `${a}<span class="muted" style="font-size:1rem"> / ${max}</span>`, a == null ? "" : `${r1(a / max * 100)}%`, level(a == null ? null : a / max * 100)); };
+  const kindStats = kind => { const t = marksOf(sid, subj, kind).map(markPct); return t.length ? `${t.length} papers · avg ${avgOf(t)}` : "none yet"; };
+  const table = (kind, title) => {
+    const list = marksOf(sid, subj, kind);
+    return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${title} <span class="muted small" style="font-weight:500">(${list.length})</span></h2>${ed ? `<button class="btn-sm btn-primary" data-addmark="${sid}|${subj}|${kind}">＋ Add mark</button>` : ""}</div>
+      ${list.length ? `<div class="table-wrap" style="margin-top:.7rem"><table class="pm-table"><tr><th>#</th><th>Paper</th><th>Date</th>${parts.map(([, l, max]) => `<th class="num">${l} /${max}</th>`).join("")}<th class="num">${subj === "cm" ? "Final" : "Total"} /100</th><th class="num">vs avg</th>${ed ? "<th></th>" : ""}</tr>
+      ${list.map((m, i) => { const p = markPct(m), d = avg == null ? 0 : r1(p - avg); return `<tr><td class="muted">${i + 1}</td><td><b>${esc(m.title)}</b></td><td class="small muted">${esc(m.taken_on ? fmtDate(m.taken_on) : "—")}</td>
+        ${parts.map(([k]) => `<td class="num">${m[k] == null ? "—" : fmtMark(+m[k])}</td>`).join("")}
+        <td class="num"><span class="pm-pill ${level(p)}">${p}</span></td><td class="num small" style="color:${d >= 0 ? "var(--ok)" : "#d23b3b"}">${d > 0 ? "+" : ""}${d}</td>
+        ${ed ? `<td style="text-align:right"><button class="btn-sm btn-danger" data-delmark="${m.id}" title="Delete">✕</button></td>` : ""}</tr>`; }).join("")}</table></div>` : `<div class="empty">No papers yet.</div>`}</div>`;
+  };
+  return { html: `${curRole() === "parent" ? childBar() : ""}
+    <p><a href="${curRole() === "tutor" ? `#student/${sid}` : "#marks"}">← ${curRole() === "tutor" ? esc(st.full_name) : "Paper marks"}</a></p>
+    <div class="pagehead"><div><h1>${subjName(subj)} — paper marks</h1><div class="muted">${esc(st.full_name)} · ${esc(classOf(st.class_id)?.name || "")}</div></div></div>
+    <div class="pm-tabs">${SUBJECTS.map(([k, l]) => `<a class="btn ${k === subj ? "on" : ""}" href="#marksd/${sid}~${k}">${l}</a>`).join("")}</div>
+    <div class="grid g4" style="margin-bottom:1rem">
+      ${kpi("Papers done", all.length, `Past: ${kindStats("past")}<br>Model: ${kindStats("model")}`)}
+      ${kpi(subj === "cm" ? "Average final mark" : "Average total", avg == null ? "—" : avg, "out of 100", level(avg))}
+      ${kpi("Best paper", best ? markPct(best) : "—", best ? esc(best.title) : "")}
+      ${kpi("Improvement", trend == null ? "—" : `${trend > 0 ? "▲ +" : trend < 0 ? "▼ " : ""}${trend}`, trend == null ? "needs 4+ papers" : `last ${k5} vs first ${k5} papers`, trend == null ? "" : trend >= 0 ? "ok" : "bad")}
+    </div>
+    <div class="grid g${parts.length + 1}" style="margin-bottom:1rem">${parts.map(partAvg).join("")}${kpi("Latest paper", all.length ? markPct(all[all.length - 1]) : "—", all.length ? esc(all[all.length - 1].title) : "")}</div>
+    <div class="card" style="margin-bottom:1rem"><h2>📈 Past papers</h2>${marksChart(marksOf(sid, subj, "past"), subj, true)}</div>
+    <div class="card" style="margin-bottom:1rem"><h2>📈 Class & model papers</h2>${marksChart(marksOf(sid, subj, "model"), subj, true)}</div>
+    ${table("past", "📜 Past paper marks")}${table("model", "📝 Class & model paper marks")}`, mount: bindChildBar };
 }
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-pmsub]"), add = e.target.closest("[data-addmark]"), del = e.target.closest("[data-delmark]");
   if (t) { S.pmSubject = t.dataset.pmsub; render(); }
   else if (add) {
     const [sid, subj, kind] = add.dataset.addmark.split("|");
-    const sname = SUBJECTS.find(x => x[0] === subj)[1];
-    const fields = subj === "cm"
-      ? `<div class="grid g2"><div><label>Mark</label><input name="total" type="number" step="0.5" min="0" required></div><div><label>Out of</label><input name="total_max" type="number" step="1" min="1" value="100" required></div></div>`
-      : `<div class="grid g2"><div><label>MCQ mark (out of 50)</label><input name="mcq" type="number" step="0.5" min="0" max="50" required></div><div><label>Essay mark (out of 50)</label><input name="essay" type="number" step="0.5" min="0" max="50" required></div></div><p class="small muted" style="margin:.3rem 0 0">Total is worked out for you (out of 100).</p>`;
-    modal(`Add ${kind === "past" ? "past paper" : "class / model paper"} mark — ${sname}`, `
+    modal(`Add ${kind === "past" ? "past paper" : "class / model paper"} mark — ${subjName(subj)}`, `
       <label>Paper</label><input name="title" required placeholder="${kind === "past" ? "e.g. 2019 A/L" : "e.g. Model paper 3"}">
-      <label>Date done</label><input name="taken_on" type="date" value="${todayStr()}">${fields}`,
+      <label>Date done</label><input name="taken_on" type="date" value="${todayStr()}">${markForm(subj)}`,
       { submit: "Save mark", onSubmit: async fd => {
-        const m = { student_id: sid, subject: subj, kind, title: fd.get("title").trim(), taken_on: fd.get("taken_on") || null };
-        if (subj === "cm") { m.total = +fd.get("total"); m.total_max = +fd.get("total_max") || 100; if (m.total > m.total_max) throw new Error("The mark is more than the paper total."); }
-        else { m.mcq = +fd.get("mcq"); m.essay = +fd.get("essay"); if (m.mcq > 50 || m.essay > 50) throw new Error("MCQ and essay are each out of 50."); m.total = m.mcq + m.essay; m.total_max = 100; }
+        const m = { student_id: sid, subject: subj, kind, title: fd.get("title").trim(), taken_on: fd.get("taken_on") || null, total_max: 100 };
+        if (subj === "cm") { m.pure = +fd.get("pure"); m.applied = +fd.get("applied"); if (m.pure > 100 || m.applied > 100) throw new Error("Each paper is out of 100."); m.total = (m.pure + m.applied) / 2; }
+        else { m.mcq = +fd.get("mcq"); m.essay = +fd.get("essay"); if (m.mcq > 50 || m.essay > 50) throw new Error("MCQ and essay are each out of 50."); m.total = m.mcq + m.essay; }
         await api.addMark(m); await refresh(); render(); toast("Mark saved");
       } });
-  } else if (del) confirmBox("Delete this mark?", "It will be removed from the graph.", async () => { await api.deleteMark(del.dataset.delmark); await refresh(); render(); toast("Deleted"); });
+  } else if (del) confirmBox("Delete this mark?", "It will be removed from the graphs and tables.", async () => { await api.deleteMark(del.dataset.delmark); await refresh(); render(); toast("Deleted"); });
 });
 function notesHtml(sid) {
   const notes = (D().notes || []).filter(n => n.student_id === sid).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
@@ -1312,6 +1368,7 @@ function dashboardHtml(st, backLink, noPace) {
 }
 
 const FAMILY_VIEWS = {
+  async marksd(id) { return marksDetailView(id); },
   async marks() {
     const st = currentChild(); if (!st) return noChild();
     const body = isAL(st) ? paperMarksHtml(st) : `<div class="card empty">Paper marks are for A/L students. ${esc(st.full_name)} isn't in an A/L class.</div>`;
@@ -1580,6 +1637,7 @@ const realStudentsIn = cid => studentsIn(cid).filter(s => !s.is_test);
 const TEST_CHIP = `<span class="chip" style="background:#f3e8ff;color:#6b21a8">🧪 TEST</span>`;
 
 const TUTOR_VIEWS = {
+  async marksd(id) { return marksDetailView(id); },
   async overview() {
     const cls = D().classes;
     const reviewOf = cid => D().submissions.filter(s => hwOf(s.homework_id)?.class_id === cid && (["marked", "error"].includes(s.status) || (!CONFIG.AI_MARKING && s.status === "submitted")));

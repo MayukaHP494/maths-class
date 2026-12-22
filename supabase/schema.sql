@@ -330,3 +330,7 @@ create policy "marks read" on public.paper_marks for select using (public.is_tut
 create policy "marks write" on public.paper_marks for all
   using (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()))
   with check (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()));
+
+-- Combined Maths: Pure (Paper I) and Applied (Paper II) marks
+alter table public.paper_marks add column if not exists pure numeric;
+alter table public.paper_marks add column if not exists applied numeric;
