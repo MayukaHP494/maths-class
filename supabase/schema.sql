@@ -334,3 +334,20 @@ create policy "marks write" on public.paper_marks for all
 -- Combined Maths: Pure (Paper I) and Applied (Paper II) marks
 alter table public.paper_marks add column if not exists pure numeric;
 alter table public.paper_marks add column if not exists applied numeric;
+
+-- A/L past-paper essay question practice (e.g. Combined Maths Q11-17, 2000-2025)
+create table if not exists public.question_practice (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  subject text not null, paper text not null, question int not null, year int not null,
+  created_at timestamptz not null default now(),
+  unique (student_id, subject, paper, question, year)
+);
+alter table public.question_practice enable row level security;
+grant select, insert, update, delete on public.question_practice to authenticated;
+drop policy if exists "practice read" on public.question_practice;
+drop policy if exists "practice write" on public.question_practice;
+create policy "practice read" on public.question_practice for select using (public.is_tutor() or student_id in (select public.my_student_ids()));
+create policy "practice write" on public.question_practice for all
+  using (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()))
+  with check (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()));

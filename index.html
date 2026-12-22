@@ -195,6 +195,19 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .pm-pill.ok{background:var(--ok-2);color:var(--ok)}.pm-pill.warn{background:var(--warn-2);color:var(--warn)}.pm-pill.bad{background:#fde8e8;color:#c22}
 .pm-sum{border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;display:flex;flex-direction:column}
 .pm-big{font-size:1.9rem;font-weight:800;color:#0A2A66;line-height:1.1;margin-top:.3rem}
+.pp-papers{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.pp-papers button{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;padding:.55em 1em;border-radius:12px;font-weight:700}
+.pp-papers button span{font-size:.78rem;font-weight:600;color:var(--muted)}
+.pp-papers button.on{background:#0A2A66;color:#fff;border-color:#0A2A66}.pp-papers button.on span{color:#9fdcff}
+.pp-list{display:grid;gap:.8rem}
+.pp-q{border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem}
+.pp-count{font-weight:800;color:#0A2A66;background:#eef2fa;border-radius:8px;padding:.15em .6em}.pp-count.full{background:var(--ok-2);color:var(--ok)}
+.pp-bar{height:6px;background:#e9edf5;border-radius:99px;margin:.5rem 0 .65rem;overflow:hidden}.pp-bar i{display:block;height:100%;background:linear-gradient(90deg,#1f9d55,#4cc38a)}
+.pp-years{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:.35rem}
+.pp-y{padding:.45em 0;justify-content:center;font-size:.8rem;font-weight:600;border-radius:8px;color:#56607a;background:#fff}
+.pp-y.on{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.pp-y:disabled{cursor:default}
+@media (max-width:760px){.pp-years{grid-template-columns:repeat(7,minmax(0,1fr))}}
 .h-foot a{color:#fff}
 .side .side-home{margin-top:1.2rem;border-top:1px solid rgba(255,255,255,.15);padding-top:.9rem;opacity:.85}
 @media (max-width:820px){.h-hero-in,.h-about,.h-join-in{grid-template-columns:1fr}.h-photo{order:-1;width:min(260px,70vw)}.h-link{display:none}.h-dim{display:none}.h-sec{padding:2.8rem 0}}
@@ -323,7 +336,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v10", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v11", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -383,8 +396,10 @@ function makeDemoBackend() {
         results: db.results.filter(r => subIds.includes(r.submission_id)),
         notes: (db.notes || []).filter(n => tutor || sids.includes(n.student_id)),
         marks: (db.marks || []).filter(m => tutor || sids.includes(m.student_id)),
+        practice: (db.practice || []).filter(m => tutor || sids.includes(m.student_id)),
       });
     },
+    async togglePractice(p, on) { db.practice = db.practice || []; const same = x => x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question && x.year === p.year; if (on) { if (!db.practice.some(same)) db.practice.push({ id: newId(), ...p }); } else db.practice = db.practice.filter(x => !same(x)); save(); },
     async addMark(m) { db.marks = db.marks || []; db.marks.push({ id: newId(), created_at: new Date().toISOString(), ...m }); save(); },
     async deleteMark(id) { db.marks = (db.marks || []).filter(m => m.id !== id); save(); },
     async addNote(sid, message, file) {
@@ -571,6 +586,8 @@ function seedDemo() {
   db.marks = [];
   const M = (subject, kind, title, days, v) => db.marks.push({ id: newId(), student_id: als.id, subject, kind, title, taken_on: addDays(days), ...v, created_at: new Date().toISOString() });
   const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
+  db.practice = [];
+  [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: q, year: y }); if (Math.random() < 0.4 - qi * 0.04) db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: q, year: y }); } });
   for (let k = 0; k < 22; k++) { const g = k * 1.3; const p = Math.min(98, rnd(38, 52) + g), a = Math.min(98, rnd(32, 48) + g); M("cm", "past", `${2000 + k} A/L`, -170 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 21; k++) { const g = k * 1.4; const p = Math.min(98, rnd(35, 50) + g), a = Math.min(98, rnd(30, 46) + g); M("cm", "model", `Model paper ${k + 1}`, -165 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 12; k++) { const mc = Math.min(50, rnd(24, 32) + Math.round(k * .7)), es = Math.min(50, rnd(18, 27) + Math.round(k * .6)); M("phys", "past", `${2012 + k} A/L`, -120 + k * 9, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
@@ -625,7 +642,13 @@ function makeLiveBackend() {
       const notes = notesRes.error ? [] : notesRes.data;
       const marksRes = await sb.from("paper_marks").select("*").order("taken_on");
       const marks = marksRes.error ? [] : marksRes.data;
-      return { classes, students, parents, lessons, homeworks, questions, submissions, results, notes, marks };
+      const prRes = await sb.from("question_practice").select("*");
+      const practice = prRes.error ? [] : prRes.data;
+      return { classes, students, parents, lessons, homeworks, questions, submissions, results, notes, marks, practice };
+    },
+    async togglePractice(p, on) {
+      if (on) chk(await sb.from("question_practice").upsert(p, { onConflict: "student_id,subject,paper,question,year", ignoreDuplicates: true }));
+      else chk(await sb.from("question_practice").delete().match(p));
     },
     async addMark(m) { chk(await sb.from("paper_marks").insert(m)); },
     async deleteMark(id) { chk(await sb.from("paper_marks").delete().eq("id", id)); },
@@ -1287,6 +1310,44 @@ document.addEventListener("click", e => {
       } });
   } else if (del) confirmBox("Delete this mark?", "It will be removed from the graphs and tables.", async () => { await api.deleteMark(del.dataset.delmark); await refresh(); render(); toast("Deleted"); });
 });
+
+/* ======================================================= A/L PAST-PAPER QUESTION PRACTICE */
+const PP_YEARS = Array.from({ length: 26 }, (_, i) => 2000 + i);
+const PP_PAPERS = { cm: [["pure", "Pure maths (Paper I)"], ["applied", "Applied maths (Paper II)"]] };
+const PP_QUESTIONS = [11, 12, 13, 14, 15, 16, 17];
+S.ppSubj = "cm"; S.ppPaper = "pure";
+const practiceDone = (sid, subj, paper) => new Set((D().practice || []).filter(p => p.student_id === sid && p.subject === subj && p.paper === paper).map(p => p.question + "-" + p.year));
+function practiceHtml(st) {
+  if (!isAL(st)) return "";
+  const ed = canEditMarks(st), subj = S.ppSubj;
+  const subTabs = `<div class="pm-tabs" style="margin-bottom:.8rem">${SUBJECTS.map(([k, l]) => `<button class="${k === subj ? "on" : ""}" data-ppsubj="${k}">${l}</button>`).join("")}</div>`;
+  const papers = PP_PAPERS[subj];
+  if (!papers) return `<div class="card" style="margin-bottom:1rem"><h2>🧩 Past paper essay questions</h2>${subTabs}<div class="empty">${subjName(subj)} practice list is coming soon.</div></div>`;
+  const paper = papers.some(p => p[0] === S.ppPaper) ? S.ppPaper : papers[0][0];
+  const done = practiceDone(st.id, subj, paper);
+  const totalAll = PP_QUESTIONS.length * PP_YEARS.length;
+  const paperTabs = `<div class="pp-papers">${papers.map(([k, l]) => { const n = practiceDone(st.id, subj, k).size; return `<button class="${k === paper ? "on" : ""}" data-pppaper="${k}">${l}<span>${n} / ${totalAll}</span></button>`; }).join("")}</div>`;
+  const qs = PP_QUESTIONS.map(q => {
+    const n = PP_YEARS.filter(y => done.has(q + "-" + y)).length, pctv = Math.round(n / PP_YEARS.length * 100);
+    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><b>Question ${q}</b><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
+      <div class="pp-bar"><i style="width:${pctv}%"></i></div>
+      <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — Question ${q}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
+  }).join("");
+  return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
+    <div class="small muted">Questions 11–17 from every A/L paper, 2000–2025.${ed ? " Tap a year when you've finished that question — it turns green." : ""}</div></div></div>
+    <div style="margin-top:.8rem">${subTabs}${paperTabs}</div><div class="pp-list">${qs}</div></div>`;
+}
+document.addEventListener("click", async e => {
+  const a = e.target.closest("[data-ppsubj]"), b = e.target.closest("[data-pppaper]"), y = e.target.closest("[data-ppy]");
+  if (a) { S.ppSubj = a.dataset.ppsubj; render(); }
+  else if (b) { S.ppPaper = b.dataset.pppaper; render(); }
+  else if (y) {
+    const [sid, subject, paper, q, yr] = y.dataset.ppy.split("|");
+    const on = !y.classList.contains("on"); y.classList.toggle("on", on); y.disabled = true;
+    try { await api.togglePractice({ student_id: sid, subject, paper, question: +q, year: +yr }, on); await refresh(); render(); }
+    catch (err) { y.classList.toggle("on", !on); y.disabled = false; toast(err.message, true); }
+  }
+});
 function notesHtml(sid) {
   const notes = (D().notes || []).filter(n => n.student_id === sid).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   const tutor = curRole() === "tutor";
@@ -1325,7 +1386,7 @@ function alSummaryHtml(st) {
     const last = all[all.length - 1]; return `<div class="pm-sum"><b>${l}</b><span class="small muted">${all.length} paper${all.length === 1 ? "" : "s"}</span><div class="pm-big">${last ? markPct(last) : "—"}</div><span class="small muted">${last ? "latest · " + esc(last.title) : "no marks yet"}</span></div>`; };
   return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">🎓 A/L paper marks</h2>${tutorView ? "" : `<a class="btn-sm" href="#marks">Open paper marks →</a>`}</div>
     <div class="grid g3" style="margin-top:.8rem">${SUBJECTS.map(cell).join("")}</div>
-    ${tutorView ? `<div style="margin-top:1rem">${paperMarksHtml(st)}</div>` : ""}</div>`;
+    ${tutorView ? `<div style="margin-top:1rem">${paperMarksHtml(st)}</div>` : ""}</div>${tutorView ? practiceHtml(st) : ""}`;
 }
 function dashboardHtml(st, backLink, noPace) {
   const s = studentStats(st.id);
@@ -1392,7 +1453,7 @@ const FAMILY_VIEWS = {
     return {
       html: `${childBar()}<div class="pagehead"><div><h1>Homework</h1><div class="muted">${esc(st.full_name)}</div></div></div>
       <div class="card" style="margin-bottom:1rem"><h2>To do</h2>${todo.length ? todo.map(row).join("") : `<div class="empty">All caught up 🎉</div>`}</div>
-      <div class="card" style="margin-bottom:1rem"><h2>Handed in</h2>${done.length ? done.map(row).join("") : `<div class="empty">Nothing handed in on the portal yet.</div>`}</div>
+      ${isAL(st) ? practiceHtml(st) : `<div class="card" style="margin-bottom:1rem"><h2>Handed in</h2>${done.length ? done.map(row).join("") : `<div class="empty">Nothing handed in on the portal yet.</div>`}</div>`}
       ${offline.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Done in class before the portal <span class="chip ok">${offline.length}</span></summary><p class="small muted">These were completed and checked in class. No marks are recorded here — open one to see the answers.</p>${offline.map(h => `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b></div><span class="chip ok">✓ Done in class</span></div>`).join("")}</details>` : ""}`,
       mount(el) { bindChildBar(el); $$("[data-hw]", el).forEach(r => r.onclick = () => go("hw", r.dataset.hw)); }
     };
