@@ -160,7 +160,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .h-facts{display:grid;gap:.7rem}
 .h-fact{border:1px solid #e3e9f5;border-left:4px solid #1F5FD1;border-radius:12px;padding:.85rem 1rem;display:flex;flex-direction:column;background:#fff}
 .h-fact span{color:var(--muted);font-size:.9rem}
-.h-syl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem}
+.h-syl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem}
 .h-syl-i{background:#fff;border:1px solid #e3e9f5;border-radius:14px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.15rem}
 .h-syl-i b{color:#0A2A66}.h-syl-i span{color:var(--muted);font-size:.9rem}
 .h-feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem}
@@ -924,6 +924,8 @@ function renderHome() {
     ["Cambridge Lower Secondary", "Checkpoint"],
     ["Cambridge IGCSE & O Level", "Mathematics"],
     ["Edexcel International GCSE", "Mathematics"],
+    ["Sri Lanka G.C.E. A/L", "Combined Mathematics · English & Sinhala medium"],
+    ["Sri Lanka G.C.E. O/L", "Mathematics · English & Sinhala medium"],
   ];
   const feats = [
     ["sheet", "Homework after every lesson", "Question papers are set on the class website. Students work on paper and hand in a photo or PDF."],
@@ -942,9 +944,9 @@ function renderHome() {
 
     <section class="h-hero"><div class="h-in h-hero-in">
       <div class="h-copy">
-        <div class="h-kicker">Online maths classes · Grades 6–11</div>
+        <div class="h-kicker">Online maths classes · Grades 6–13 · O/L & A/L</div>
         <h1>Maths, explained step by step — <span>one clear idea at a time.</span></h1>
-        <p class="h-lead">Hi, I'm <b>Mayuka Hiranya</b>, a final-year Mechanical Engineering undergraduate at the University of Moratuwa, Sri Lanka. I teach maths online for UK and international syllabuses, at each student's own pace.</p>
+        <p class="h-lead">Hi, I'm <b>Mayuka Hiranya</b>, a final-year Mechanical Engineering undergraduate at the University of Moratuwa, Sri Lanka. I teach maths online for UK and international syllabuses, and Sri Lankan O/L Mathematics and A/L Combined Mathematics in English and Sinhala medium, at each student's own pace.</p>
         <div class="h-cta"><a href="#join" class="btn h-btn-main">Join a class</a><a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener" class="btn h-btn-ghost">WhatsApp me</a></div>
       </div>
       <div class="h-photo">
@@ -963,8 +965,8 @@ function renderHome() {
       </div>
       <div class="h-facts">
         <div class="h-fact"><b>BSc (Hons) Mechanical Engineering</b><span>University of Moratuwa · final year</span></div>
-        <div class="h-fact"><b>Online classes</b><span>Live lessons, times to suit UK and international students</span></div>
-        <div class="h-fact"><b>Grades 6–11</b><span>From the foundations up to exam preparation</span></div>
+        <div class="h-fact"><b>Online classes</b><span>Live lessons, times to suit students in Sri Lanka, the UK and abroad</span></div>
+        <div class="h-fact"><b>Grades 6–13</b><span>From the foundations up to O/L and A/L exam preparation</span></div><div class="h-fact"><b>English & Sinhala medium</b><span>For Sri Lankan O/L Mathematics and A/L Combined Mathematics</span></div>
         <div class="h-fact"><b>Your own pace</b><span>Each topic is understood before we move on</span></div>
       </div>
     </div></section>
@@ -998,13 +1000,14 @@ function renderHome() {
           <div><label for="j_stu">Student's name</label><input id="j_stu" required></div>
         </div>
         <div class="grid g2">
-          <div><label for="j_grade">Grade / year</label><select id="j_grade" required><option value="">Choose…</option>${["Grade 6 / Year 7", "Grade 7 / Year 8", "Grade 8 / Year 9", "Grade 9 / Year 10", "Grade 10 / Year 11", "Grade 11"].map(g => `<option>${g}</option>`).join("")}</select></div>
+          <div><label for="j_grade">Grade / year</label><select id="j_grade" required><option value="">Choose…</option>${["Grade 6 / Year 7", "Grade 7 / Year 8", "Grade 8 / Year 9", "Grade 9 / Year 10", "Grade 10 / Year 11", "Grade 11 (O/L)", "Grade 12 (A/L)", "Grade 13 (A/L)"].map(g => `<option>${g}</option>`).join("")}</select></div>
           <div><label for="j_syl">Syllabus</label><select id="j_syl" required><option value="">Choose…</option>${sylls.map(([a, b]) => `<option>${esc(a)} (${esc(b)})</option>`).join("")}<option>Not sure</option></select></div>
         </div>
         <div class="grid g2">
-          <div><label for="j_country">Country</label><input id="j_country" placeholder="e.g. United Kingdom"></div>
-          <div><label for="j_email">Email (optional)</label><input id="j_email" type="email" autocomplete="email"></div>
+          <div><label for="j_med">Medium</label><select id="j_med"><option>English</option><option>Sinhala</option></select></div>
+          <div><label for="j_country">Country</label><input id="j_country" placeholder="e.g. Sri Lanka, United Kingdom"></div>
         </div>
+        <label for="j_email">Email (optional)</label><input id="j_email" type="email" autocomplete="email">
         <label for="j_msg">Anything I should know? (optional)</label><textarea id="j_msg" rows="3" placeholder="Exam date, topics to focus on, preferred days…"></textarea>
         <button class="btn-primary" style="width:100%;justify-content:center;margin-top:1rem" type="submit">Send on WhatsApp</button>
         <p class="small muted" style="margin:.6rem 0 0;text-align:center">Or message <a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">+94 78 915 6450</a> directly.</p>
@@ -1021,7 +1024,7 @@ function renderHome() {
   $("#joinForm").onsubmit = e => {
     e.preventDefault();
     const v = id => ($("#" + id).value || "").trim();
-    const lines = [`Hello Mayuka, I'd like to ask about maths classes.`, ``, `Parent/guardian: ${v("j_name")}`, `Student: ${v("j_stu")}`, `Grade: ${v("j_grade")}`, `Syllabus: ${v("j_syl")}`];
+    const lines = [`Hello Mayuka, I'd like to ask about maths classes.`, ``, `Parent/guardian: ${v("j_name")}`, `Student: ${v("j_stu")}`, `Grade: ${v("j_grade")}`, `Syllabus: ${v("j_syl")}`, `Medium: ${v("j_med")}`];
     if (v("j_country")) lines.push(`Country: ${v("j_country")}`);
     if (v("j_email")) lines.push(`Email: ${v("j_email")}`);
     if (v("j_msg")) lines.push(``, v("j_msg"));
