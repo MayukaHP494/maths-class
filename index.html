@@ -200,6 +200,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .pp-papers button span{font-size:.78rem;font-weight:600;color:var(--muted)}
 .pp-papers button.on{background:#0A2A66;color:#fff;border-color:#0A2A66}.pp-papers button.on span{color:#9fdcff}
 .pp-list{display:grid;gap:.8rem}
+.pp-si{font-family:"Noto Sans Sinhala","Iskoola Pota","Nirmala UI",system-ui,sans-serif;font-size:1.02rem}
 .pp-q{border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem}
 .pp-count{font-weight:800;color:#0A2A66;background:#eef2fa;border-radius:8px;padding:.15em .6em}.pp-count.full{background:var(--ok-2);color:var(--ok)}
 .pp-bar{height:6px;background:#e9edf5;border-radius:99px;margin:.5rem 0 .65rem;overflow:hidden}.pp-bar i{display:block;height:100%;background:linear-gradient(90deg,#1f9d55,#4cc38a)}
@@ -1313,11 +1314,23 @@ document.addEventListener("click", e => {
 
 /* ======================================================= A/L PAST-PAPER QUESTION PRACTICE */
 const PP_YEARS = Array.from({ length: 26 }, (_, i) => 2000 + i);
-const PP_QS = [11, 12, 13, 14, 15, 16, 17].map(q => [q, `Question ${q}`]);
-const PHYS_UNITS = ["Measurement", "Mechanics", "Oscillations and Waves", "Thermal Physics", "Gravitational Field", "Electrostatic Field", "Magnetic Field", "Current Electricity", "Electronics", "Mechanical Properties of Matter", "Matter and Radiation"].map((t, i) => [i + 1, `Unit ${String(i + 1).padStart(2, "0")} · ${t}`]);
+const PP_QS = [11, 12, 13, 14, 15, 16, 17].map(q => [q, `Question ${q}`, ""]);
+const PHYS_UNITS = [
+  [2, "යාන්ත්‍ර විද්‍යාව", "Mechanics"],
+  [3, "දෝලන හා තරංග", "Oscillations and Waves"],
+  [12, "ආලෝකය", "Light"],
+  [4, "තාප භෞතිකය", "Thermal Physics"],
+  [5, "ගුරුත්වාකර්ෂණ ක්ෂේත්‍රය", "Gravitational Field"],
+  [6, "ස්ථිති විද්‍යුත් ක්ෂේත්‍රය", "Electrostatic Field"],
+  [7, "චුම්බක ක්ෂේත්‍රය", "Magnetic Field"],
+  [8, "ධාරා විද්‍යුතය", "Current Electricity"],
+  [9, "ඉලෙක්ට්‍රොනික විද්‍යාව", "Electronics"],
+  [10, "පදාර්ථයේ යාන්ත්‍රික ගුණ", "Mechanical Properties of Matter"],
+  [11, "පදාර්ථය හා විකිරණ", "Matter and Radiation"],
+];
 const PP_CFG = {
   cm: { papers: [["pure", "Pure maths (Paper I)"], ["applied", "Applied maths (Paper II)"]], items: PP_QS, note: "Questions 11–17 from every A/L paper, 2000–2025." },
-  phys: { papers: [["essay", "Essay questions by lesson"]], items: PHYS_UNITS, note: "Essay questions from every A/L paper, 2000–2025, sorted into the 11 Physics units." },
+  phys: { papers: [["essay", "Essay questions by lesson"]], items: PHYS_UNITS, note: "Essay questions from every A/L paper, 2000–2025, sorted by lesson." },
 };
 S.ppSubj = "cm"; S.ppPaper = "pure";
 const practiceDone = (sid, subj, paper) => new Set((D().practice || []).filter(p => p.student_id === sid && p.subject === subj && p.paper === paper).map(p => p.question + "-" + p.year));
@@ -1331,11 +1344,11 @@ function practiceHtml(st) {
   const done = practiceDone(st.id, subj, paper);
   const totalAll = cfg.items.length * PP_YEARS.length;
   const paperTabs = `<div class="pp-papers">${papers.map(([k, l]) => { const n = practiceDone(st.id, subj, k).size; return `<button class="${k === paper ? "on" : ""}" data-pppaper="${k}">${l}<span>${n} / ${totalAll}</span></button>`; }).join("")}</div>`;
-  const qs = cfg.items.map(([q, label]) => {
+  const qs = cfg.items.map(([q, label, en]) => {
     const n = PP_YEARS.filter(y => done.has(q + "-" + y)).length, pctv = Math.round(n / PP_YEARS.length * 100);
-    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><b>${esc(label)}</b><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
+    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><div><b class="pp-si">${esc(label)}</b>${en ? ` <span class="small muted">${esc(en)}</span>` : ""}</div><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
       <div class="pp-bar"><i style="width:${pctv}%"></i></div>
-      <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(label)}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
+      <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(en || label)}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
   }).join("");
   return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
     <div class="small muted">${cfg.note}${ed ? " Tap a year when you've finished that question — it turns green." : ""}</div></div></div>
