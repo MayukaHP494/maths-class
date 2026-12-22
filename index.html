@@ -1223,20 +1223,23 @@ function paperMarksHtml(st) {
   const block = (kind, title) => { const list = marksOf(st.id, subj, kind); const tot = list.map(markPct);
     return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:.5rem"><div><h2 style="margin:0">${title}</h2>
       ${list.length ? `<div class="small muted">${list.length} paper${list.length === 1 ? "" : "s"} · average <b>${avgOf(tot)}</b> · best <b>${Math.max(...tot)}</b> · latest <b>${tot[tot.length - 1]}</b></div>` : `<div class="small muted">${subjName(subj)}</div>`}</div>
-      ${ed ? `<button class="btn-sm" data-addmark="${st.id}|${subj}|${kind}">＋ Add mark</button>` : ""}</div>${marksChart(list, subj)}</div>`; };
+      ${ed ? `<button class="btn-sm" data-addmark="${st.id}|${subj}|${kind}">＋ Add mark</button>` : ""}</div>${marksChart(list, subj)}
+      <div class="row" style="justify-content:flex-end;margin-top:.6rem"><a class="btn btn-primary btn-sm" href="#marksd/${st.id}~${subj}~${kind}">More details →</a></div></div>`; };
   return `<div class="pm" id="pm-${st.id}">
     <div class="row" style="justify-content:space-between;align-items:center;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap">
       <div class="pm-tabs" role="tablist" style="margin:0">${SUBJECTS.map(([k, l]) => `<button role="tab" class="${k === subj ? "on" : ""}" data-pmsub="${k}">${l}</button>`).join("")}</div>
-      <a class="btn btn-primary" href="#marksd/${st.id}~${subj}">More details →</a></div>
+</div>
     <div class="pm-grid">${block("past", "📜 Past paper marks")}${block("model", "📝 Class & model paper marks")}</div>
     ${all.length ? "" : `<p class="small muted">No ${subjName(subj)} marks yet.${ed ? " Use ＋ Add mark after each paper." : ""}</p>`}</div>`;
 }
 function marksDetailView(id) {
-  const [sid, subj = "cm"] = (id || "").split("~");
+  const [sid, subj = "cm", kind0] = (id || "").split("~");
+  const kind = kind0 === "model" ? "model" : "past";
   const st = studentOf(sid);
   if (!st || !isAL(st)) return { html: `<div class="card empty">Not found.</div>` };
   const ed = canEditMarks(st), parts = PARTS[subj];
-  const all = marksOf(sid, subj), tot = all.map(markPct);
+  const all = marksOf(sid, subj, kind), tot = all.map(markPct);
+  const kname = kind === "past" ? "Past paper marks" : "Class & model paper marks";
   const kpi = (l, v, sub, col) => `<div class="card kpi"><div class="l">${l}</div><div class="v" ${col ? `style="color:var(--${col})"` : ""}>${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
   const avg = avgOf(tot), best = all.length ? all[tot.indexOf(Math.max(...tot))] : null;
   const k5 = Math.min(5, Math.floor(tot.length / 2));
@@ -1254,18 +1257,19 @@ function marksDetailView(id) {
   };
   return { html: `${curRole() === "parent" ? childBar() : ""}
     <p><a href="${curRole() === "tutor" ? `#student/${sid}` : "#marks"}">← ${curRole() === "tutor" ? esc(st.full_name) : "Paper marks"}</a></p>
-    <div class="pagehead"><div><h1>${subjName(subj)} — paper marks</h1><div class="muted">${esc(st.full_name)} · ${esc(classOf(st.class_id)?.name || "")}</div></div></div>
-    <div class="pm-tabs">${SUBJECTS.map(([k, l]) => `<a class="btn ${k === subj ? "on" : ""}" href="#marksd/${sid}~${k}">${l}</a>`).join("")}</div>
+    <div class="pagehead"><div><h1>${subjName(subj)} — ${kname}</h1><div class="muted">${esc(st.full_name)} · ${esc(classOf(st.class_id)?.name || "")}</div></div></div>
+    <div class="row" style="justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem">
+      <div class="pm-tabs" style="margin:0">${SUBJECTS.map(([k, l]) => `<a class="btn ${k === subj ? "on" : ""}" href="#marksd/${sid}~${k}~${kind}">${l}</a>`).join("")}</div>
+      <div class="pm-tabs pm-kind" style="margin:0"><a class="btn ${kind === "past" ? "on" : ""}" href="#marksd/${sid}~${subj}~past">📜 Past papers</a><a class="btn ${kind === "model" ? "on" : ""}" href="#marksd/${sid}~${subj}~model">📝 Class & model papers</a></div></div>
     <div class="grid g4" style="margin-bottom:1rem">
-      ${kpi("Papers done", all.length, `Past: ${kindStats("past")}<br>Model: ${kindStats("model")}`)}
+      ${kpi("Papers done", all.length, kind === "past" ? "past A/L papers" : "class and model papers")}
       ${kpi(subj === "cm" ? "Average final mark" : "Average total", avg == null ? "—" : avg, "out of 100", level(avg))}
       ${kpi("Best paper", best ? markPct(best) : "—", best ? esc(best.title) : "")}
       ${kpi("Improvement", trend == null ? "—" : `${trend > 0 ? "▲ +" : trend < 0 ? "▼ " : ""}${trend}`, trend == null ? "needs 4+ papers" : `last ${k5} vs first ${k5} papers`, trend == null ? "" : trend >= 0 ? "ok" : "bad")}
     </div>
     <div class="grid g${parts.length + 1}" style="margin-bottom:1rem">${parts.map(partAvg).join("")}${kpi("Latest paper", all.length ? markPct(all[all.length - 1]) : "—", all.length ? esc(all[all.length - 1].title) : "")}</div>
-    <div class="card" style="margin-bottom:1rem"><h2>📈 Past papers</h2>${marksChart(marksOf(sid, subj, "past"), subj, true)}</div>
-    <div class="card" style="margin-bottom:1rem"><h2>📈 Class & model papers</h2>${marksChart(marksOf(sid, subj, "model"), subj, true)}</div>
-    ${table("past", "📜 Past paper marks")}${table("model", "📝 Class & model paper marks")}`, mount: bindChildBar };
+    <div class="card" style="margin-bottom:1rem"><h2>📈 ${kname}</h2>${marksChart(all, subj, true)}</div>
+    ${table(kind, (kind === "past" ? "📜 " : "📝 ") + kname)}`, mount: bindChildBar };
 }
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-pmsub]"), add = e.target.closest("[data-addmark]"), del = e.target.closest("[data-delmark]");
