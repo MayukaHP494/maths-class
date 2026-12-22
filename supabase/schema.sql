@@ -308,3 +308,25 @@ create policy "extras read" on storage.objects for select to authenticated
   using (bucket_id = 'extras' and (public.is_tutor() or (storage.foldername(name))[1] in (select id::text from public.my_student_ids() as id)));
 create policy "extras tutor" on storage.objects for all to authenticated
   using (bucket_id = 'extras' and public.is_tutor()) with check (bucket_id = 'extras' and public.is_tutor());
+
+-- A/L classes and paper marks (Combined Maths, Physics, Chemistry)
+alter table public.classes add column if not exists level text;
+create table if not exists public.paper_marks (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  subject text not null check (subject in ('cm','phys','chem')),
+  kind text not null check (kind in ('past','model')),
+  title text not null,
+  taken_on date,
+  total numeric, total_max numeric default 100,
+  mcq numeric, essay numeric,
+  created_at timestamptz not null default now()
+);
+alter table public.paper_marks enable row level security;
+grant select, insert, update, delete on public.paper_marks to authenticated;
+drop policy if exists "marks read" on public.paper_marks;
+drop policy if exists "marks write" on public.paper_marks;
+create policy "marks read" on public.paper_marks for select using (public.is_tutor() or student_id in (select public.my_student_ids()));
+create policy "marks write" on public.paper_marks for all
+  using (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()))
+  with check (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()));
