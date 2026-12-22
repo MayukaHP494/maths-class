@@ -1356,9 +1356,26 @@ const PHYS_UNITS = [
   [10, "පදාර්ථයේ යාන්ත්‍රික ගුණ", ""],
   [11, "පදාර්ථය හා විකිරණ", ""],
 ];
+const CHEM_UNITS = [
+  [1, "පරමාණුක ව්‍යුහය", ""],
+  [2, "ව්‍යුහය හා බන්ධන", ""],
+  [3, "රසායනික ගණනය කිරීම්", ""],
+  [4, "පදාර්ථයේ වායු අවස්ථාව", ""],
+  [5, "ශක්ති විද්‍යාව", ""],
+  [6, "s, p හා d ගොනුවේ මූලද්‍රව්‍යවල රසායනය", ""],
+  [7, "කාබනික රසායනයේ මූලික සංකල්ප", ""],
+  [8, "හයිඩ්‍රොකාබන හා හැලොහයිඩ්‍රොකාබන", ""],
+  [9, "ඔක්සිජන් අඩංගු කාබනික සංයෝග", ""],
+  [10, "නයිට්‍රජන් අඩංගු කාබනික සංයෝග", ""],
+  [11, "රසායනික චාලක විද්‍යාව", ""],
+  [12, "සමතුලිතතාව", ""],
+  [13, "විද්‍යුත් රසායනය", ""],
+  [14, "කාර්මික රසායනය හා පරිසර දූෂණය", ""],
+];
 const PP_CFG = {
   cm: { papers: [["pure", "Pure maths (Paper I)"], ["applied", "Applied maths (Paper II)"]], items: PP_QS, itemsBy: { pure: PURE_QS, applied: APPLIED_QS }, note: "Questions 11–17 from every A/L paper, 2000–2025." },
   phys: { papers: [["essay", "Essay questions by lesson"]], items: PHYS_UNITS, note: "Essay questions from every A/L paper, 2000–2025, sorted by lesson." },
+  chem: { papers: [["essay", "Essay questions by lesson"]], items: CHEM_UNITS, note: "Essay questions from every A/L paper, 2000–2025, sorted by lesson." },
 };
 S.ppSubj = "cm"; S.ppPaper = "pure";
 const practiceDone = (sid, subj, paper) => new Set((D().practice || []).filter(p => p.student_id === sid && p.subject === subj && p.paper === paper).map(p => p.question + "-" + p.year));
