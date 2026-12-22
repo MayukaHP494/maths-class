@@ -124,6 +124,60 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .ptxt.on{color:#15803d;font-weight:700}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(34,197,94,.05)}}
 #onlineNow{display:inline-flex;align-items:center;gap:.45em;background:rgba(255,255,255,.16);color:#fff;border-radius:99px;padding:.25em .75em;font-size:.82rem;font-weight:700}
+
+/* ---------- public home ---------- */
+.home{background:#fff;min-height:100vh}
+.home .h-in{max-width:1120px;margin:0 auto;padding:0 1.4rem}
+.h-nav{position:sticky;top:0;z-index:20;background:linear-gradient(90deg,#0A2A66,#123c8c);color:#fff}
+.h-nav .h-in{display:flex;align-items:center;gap:1rem;height:64px}
+.h-nav .brand{display:flex;align-items:center;gap:.6rem;color:#fff;text-decoration:none}
+.h-nav .bn{display:flex;flex-direction:column;line-height:1.05}.h-nav .bn b{color:#fff;font-size:1.05rem}.h-nav .bn small{font-size:.62rem;letter-spacing:.28em;color:#9fdcff;font-weight:700}
+.h-link{color:#dbe9ff;text-decoration:none;font-weight:600}.h-link:hover{color:#fff}
+.h-signin{background:#fff!important;color:#0A2A66!important;border-color:#fff!important;font-weight:700;text-decoration:none}
+.h-hero{position:relative;overflow:hidden;color:#fff;background:
+  linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/28px 28px,
+  linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px) 0 0/28px 28px,
+  linear-gradient(135deg,#0A2A66 0%,#1F5FD1 62%,#5CC8FF 130%)}
+.h-hero-in{display:grid;grid-template-columns:1.15fr .85fr;gap:2.5rem;align-items:center;padding-top:3.5rem!important;padding-bottom:3.5rem!important}
+.h-kicker{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9fdcff;border:1px solid rgba(159,220,255,.45);border-radius:99px;padding:.3em .9em}
+.h-hero h1{font-size:clamp(2rem,4.2vw,3.2rem);line-height:1.08;margin:.9rem 0 1rem;letter-spacing:-.02em;color:#fff}
+.h-hero h1 span{color:#9fdcff}
+.h-lead{font-size:1.08rem;color:#e3edff;max-width:36em;margin:0}
+.h-cta{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem}
+.h-btn-main{background:#fff;color:#0A2A66;border-color:#fff;font-weight:700;padding:.75em 1.4em;text-decoration:none}
+.h-btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);font-weight:600;padding:.75em 1.4em;text-decoration:none}
+.h-btn-ghost:hover{background:rgba(255,255,255,.1)}
+.h-photo{position:relative;justify-self:center;width:min(360px,80vw)}
+.h-frame{border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 30px 60px -20px rgba(5,20,60,.6);border:6px solid rgba(255,255,255,.9)}
+.h-frame img{display:block;width:100%;height:auto}
+.h-dim{position:absolute;left:-26px;top:0;width:20px;height:100%}
+.h-sec{padding:4rem 0}
+.h-alt{background:#f3f7fd}
+.h-eyebrow{font-size:.78rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#1F5FD1;margin-bottom:.4rem}
+.h-sec h2{font-size:clamp(1.5rem,2.6vw,2rem);margin:0 0 1rem;letter-spacing:-.01em;color:#0A2A66}
+.h-about{display:grid;grid-template-columns:1.2fr .8fr;gap:2.5rem;align-items:start}
+.h-about p{color:#3a4157;font-size:1.02rem}
+.h-facts{display:grid;gap:.7rem}
+.h-fact{border:1px solid #e3e9f5;border-left:4px solid #1F5FD1;border-radius:12px;padding:.85rem 1rem;display:flex;flex-direction:column;background:#fff}
+.h-fact span{color:var(--muted);font-size:.9rem}
+.h-syl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem}
+.h-syl-i{background:#fff;border:1px solid #e3e9f5;border-radius:14px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.15rem}
+.h-syl-i b{color:#0A2A66}.h-syl-i span{color:var(--muted);font-size:.9rem}
+.h-feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem}
+.h-feat{border:1px solid #e3e9f5;border-radius:16px;padding:1.2rem}
+.h-feat p{color:var(--muted);margin:.4rem 0 0;font-size:.93rem}
+.h-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#0A2A66,#1F5FD1);color:#fff;margin-bottom:.7rem}
+.h-ic svg{width:22px;height:22px;stroke:#fff}
+.h-join{background:linear-gradient(135deg,#0A2A66,#1F5FD1);color:#fff}
+.h-join h2{color:#fff}
+.h-join-in{display:grid;grid-template-columns:.9fr 1.1fr;gap:2.5rem;align-items:start}
+.h-join-copy p{color:#e3edff}
+.h-already{margin-top:1.8rem;padding:1.1rem 1.2rem;border:1px solid rgba(255,255,255,.3);border-radius:16px;background:rgba(255,255,255,.07)}
+.h-already p{margin:.3rem 0 .9rem;font-size:.93rem}
+.h-form{color:var(--ink);padding:1.4rem 1.5rem}
+.h-foot{background:#071d48;color:#b9c8e8;padding:1.4rem 0;font-size:.9rem}
+.h-foot a{color:#fff}
+@media (max-width:820px){.h-hero-in,.h-about,.h-join-in{grid-template-columns:1fr}.h-photo{order:-1;width:min(260px,70vw)}.h-link{display:none}.h-dim{display:none}.h-sec{padding:2.8rem 0}}
 .pct-fill{font-weight:700}
 .qrow{border:1px solid var(--line);border-radius:12px;padding:.8rem;margin-bottom:.7rem;background:#fcfcfe}
 .lesson{display:grid;grid-template-columns:28px 1fr 140px;gap:.8rem;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--line)}
@@ -808,7 +862,7 @@ const ICONS = {
 async function render() {
   clearTimeout(pollTimer);
   const root = $("#root");
-  if (!S.user) return renderLogin();
+  if (!S.user) { const h = location.hash.slice(1); return h === "login" ? renderLogin() : h === "signup" ? renderSignup() : renderHome(); }
   const prev = S.route.view + "/" + S.route.id;
   S.route = parseHash();
   if (prev !== S.route.view + "/" + S.route.id) window.scrollTo(0, 0);
@@ -839,7 +893,7 @@ async function render() {
     root.querySelector("header.top").after(bar);
     $("#exitPreview").onclick = () => { const cid = S.preview.classId; S.preview = null; go("class", cid); };
   }
-  $("#logout").onclick = async () => { S.preview = null; clearInterval(presTimer); clearInterval(beatTimer); if (S.user && S.user.role !== "tutor") await api.heartbeat(true).catch(() => {}); await api.logout(); S.user = null; S.data = null; location.hash = ""; renderLogin(); };
+  $("#logout").onclick = async () => { S.preview = null; clearInterval(presTimer); clearInterval(beatTimer); if (S.user && S.user.role !== "tutor") await api.heartbeat(true).catch(() => {}); await api.logout(); S.user = null; S.data = null; location.hash = ""; renderHome(); };
   const rd = $("#resetDemo"); if (rd) rd.onclick = async () => { api.resetDemo(); await refresh(); toast("Demo data reset"); render(); };
 
   const views = role === "tutor" ? TUTOR_VIEWS : FAMILY_VIEWS;
@@ -859,10 +913,127 @@ function renderMath(el) {
   }
 }
 
+/* ================================================================ HOME (public) */
+const WHATSAPP = "94789156450";
+const MARK_SVG = (sz = 44) => `<svg class="mark" style="width:${sz}px;height:${sz}px" viewBox="0 0 120 120" aria-hidden="true"><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="9"/><g stroke="#5CC8FF" stroke-width="3" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg>`;
+function renderHome() {
+  window.scrollTo(0, 0);
+  const sylls = [
+    ["UK National Curriculum", "Key Stage 3 (IXL skill plan)"],
+    ["UK GCSE", "AQA · Edexcel · OCR"],
+    ["Cambridge Lower Secondary", "Checkpoint"],
+    ["Cambridge IGCSE & O Level", "Mathematics"],
+    ["Edexcel International GCSE", "Mathematics"],
+  ];
+  const feats = [
+    ["sheet", "Homework after every lesson", "Question papers are set on the class website. Students work on paper and hand in a photo or PDF."],
+    ["check", "Reviewed by me", "Every hand-in is checked by hand and marked, and the full marking scheme opens straight after hand-in."],
+    ["chart", "Progress you can see", "Each student has a dashboard: scores, topic strengths, things to improve and extra practice papers."],
+    ["people", "A view for parents", "Parents get their own login, with a tab for each child, the syllabus covered and a pace forecast to the exam."],
+  ];
+  $("#root").innerHTML = `
+  <div class="home">
+    <header class="h-nav"><div class="h-in">
+      <a href="#home" class="brand">${MARK_SVG(38)}<div class="bn"><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div></a>
+      <div class="grow"></div>
+      <a href="#join" class="h-link">Join a class</a>
+      <a href="#login" class="btn-sm h-signin">Sign in</a>
+    </div></header>
+
+    <section class="h-hero"><div class="h-in h-hero-in">
+      <div class="h-copy">
+        <div class="h-kicker">Online maths classes · Grades 6–11</div>
+        <h1>Maths, explained step by step — <span>one clear idea at a time.</span></h1>
+        <p class="h-lead">Hi, I'm <b>Mayuka Hiranya</b>, a final-year Mechanical Engineering undergraduate at the University of Moratuwa, Sri Lanka. I teach maths online for UK and international syllabuses, at each student's own pace.</p>
+        <div class="h-cta"><a href="#join" class="btn h-btn-main">Join a class</a><a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener" class="btn h-btn-ghost">WhatsApp me</a></div>
+      </div>
+      <div class="h-photo">
+        <div class="h-frame"><img src="img/mayuka.jpg" alt="Mayuka Hiranya" width="669" height="720"></div>
+        <svg class="h-dim" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M4 2V98M1 2H7M1 98H7" stroke="#5CC8FF" stroke-width=".6" fill="none" vector-effect="non-scaling-stroke"/></svg>
+      </div>
+    </div></section>
+
+    <section class="h-sec"><div class="h-in h-about">
+      <div>
+        <div class="h-eyebrow">About me</div>
+        <h2>An engineer who teaches maths</h2>
+        <p>Engineering is maths put to work, so I teach it the way I use it: understand the idea first, then practise until the method feels natural. Every topic is broken into small steps, with worked examples and plenty of practice.</p>
+        <p>Alongside my degree I've worked on industrial automation and machine design, and I'm part of <b>FalconE Racing</b>, Sri Lanka's first Formula Student team. I'm also Vice President of UMMES at the University of Moratuwa.</p>
+        <p class="small"><a href="https://mayukahp494.github.io/Portfolio/" target="_blank" rel="noopener">See my engineering portfolio →</a></p>
+      </div>
+      <div class="h-facts">
+        <div class="h-fact"><b>BSc (Hons) Mechanical Engineering</b><span>University of Moratuwa · final year</span></div>
+        <div class="h-fact"><b>Online classes</b><span>Live lessons, times to suit UK and international students</span></div>
+        <div class="h-fact"><b>Grades 6–11</b><span>From the foundations up to exam preparation</span></div>
+        <div class="h-fact"><b>Your own pace</b><span>Each topic is understood before we move on</span></div>
+      </div>
+    </div></section>
+
+    <section class="h-sec h-alt"><div class="h-in">
+      <div class="h-eyebrow">Syllabuses</div>
+      <h2>Classes for these curricula</h2>
+      <div class="h-syl">${sylls.map(([a, b]) => `<div class="h-syl-i"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("")}</div>
+    </div></section>
+
+    <section class="h-sec"><div class="h-in">
+      <div class="h-eyebrow">How it works</div>
+      <h2>Every student gets their own class website</h2>
+      <div class="h-feats">${feats.map(([ic, t, d]) => `<div class="h-feat"><div class="h-ic">${ICONS[ic]}</div><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join("")}</div>
+    </div></section>
+
+    <section class="h-sec h-join" id="join"><div class="h-in h-join-in">
+      <div class="h-join-copy">
+        <div class="h-eyebrow" style="color:#9fdcff">Join a class</div>
+        <h2>Ask about a place</h2>
+        <p>Fill in the form and tap <b>Send</b>. It opens WhatsApp with your details ready, so you can send them to me directly. I'll reply with class times and fees.</p>
+        <div class="h-already">
+          <b>Already have a class code from me?</b>
+          <p>Create your student or parent account to open your homework and progress.</p>
+          <div class="row" style="gap:.5rem"><a href="#signup" class="btn h-btn-main">Create an account</a><a href="#login" class="btn h-btn-ghost">Sign in</a></div>
+        </div>
+      </div>
+      <form class="card h-form" id="joinForm">
+        <div class="grid g2">
+          <div><label for="j_name">Parent / guardian name</label><input id="j_name" required autocomplete="name"></div>
+          <div><label for="j_stu">Student's name</label><input id="j_stu" required></div>
+        </div>
+        <div class="grid g2">
+          <div><label for="j_grade">Grade / year</label><select id="j_grade" required><option value="">Choose…</option>${["Grade 6 / Year 7", "Grade 7 / Year 8", "Grade 8 / Year 9", "Grade 9 / Year 10", "Grade 10 / Year 11", "Grade 11"].map(g => `<option>${g}</option>`).join("")}</select></div>
+          <div><label for="j_syl">Syllabus</label><select id="j_syl" required><option value="">Choose…</option>${sylls.map(([a, b]) => `<option>${esc(a)} (${esc(b)})</option>`).join("")}<option>Not sure</option></select></div>
+        </div>
+        <div class="grid g2">
+          <div><label for="j_country">Country</label><input id="j_country" placeholder="e.g. United Kingdom"></div>
+          <div><label for="j_email">Email (optional)</label><input id="j_email" type="email" autocomplete="email"></div>
+        </div>
+        <label for="j_msg">Anything I should know? (optional)</label><textarea id="j_msg" rows="3" placeholder="Exam date, topics to focus on, preferred days…"></textarea>
+        <button class="btn-primary" style="width:100%;justify-content:center;margin-top:1rem" type="submit">Send on WhatsApp</button>
+        <p class="small muted" style="margin:.6rem 0 0;text-align:center">Or message <a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">+94 78 915 6450</a> directly.</p>
+      </form>
+    </div></section>
+
+    <footer class="h-foot"><div class="h-in row" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+      <span>© ${new Date().getFullYear()} ${esc(CONFIG.CLASS_NAME)} · Mathematics</span>
+      <span><a href="#login">Sign in</a> · <a href="#signup">Create an account</a> · <a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">WhatsApp</a></span>
+    </div></footer>
+  </div>`;
+  const jl = $("a.h-link"); if (jl) jl.onclick = e => { e.preventDefault(); $("#join").scrollIntoView({ behavior: "smooth" }); };
+  $$('a[href="#join"]').forEach(a => a.onclick = e => { e.preventDefault(); $("#join").scrollIntoView({ behavior: "smooth" }); });
+  $("#joinForm").onsubmit = e => {
+    e.preventDefault();
+    const v = id => ($("#" + id).value || "").trim();
+    const lines = [`Hello Mayuka, I'd like to ask about maths classes.`, ``, `Parent/guardian: ${v("j_name")}`, `Student: ${v("j_stu")}`, `Grade: ${v("j_grade")}`, `Syllabus: ${v("j_syl")}`];
+    if (v("j_country")) lines.push(`Country: ${v("j_country")}`);
+    if (v("j_email")) lines.push(`Email: ${v("j_email")}`);
+    if (v("j_msg")) lines.push(``, v("j_msg"));
+    window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener");
+  };
+}
+
 /* ================================================================ LOGIN */
 function renderLogin() {
   $("#root").innerHTML = `
   <div class="login-wrap"><div class="login">
+    <p style="margin:0 0 .7rem"><a href="#home" class="small">← Home</a></p>
     <div class="card" style="padding:0;overflow:hidden">
       <div class="login-hero"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#FFFFFF" stroke-width="0.6" opacity="0.18"><path d="M0 12H120M0 24H120M0 36H120M0 48H120M0 60H120M0 72H120M0 84H120M0 96H120M0 108H120M12 0V120M24 0V120M36 0V120M48 0V120M60 0V120M72 0V120M84 0V120M96 0V120M108 0V120"/></g><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="2" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div>
       <div style="padding:1.6rem 1.8rem 1.8rem">
@@ -882,7 +1053,7 @@ function renderLogin() {
     </div>` : ""}
   </div></div>`;
   $$("[data-fill]").forEach(b => b.onclick = () => { const [u, p] = b.dataset.fill.split("|"); $("#u").value = u; $("#p").value = p; });
-  $("#toSignup").onclick = renderSignup;
+  $("#toSignup").onclick = () => { location.hash = "signup"; };
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; $("#loginErr").textContent = "";
     try { S.user = await api.login($("#u").value, $("#p").value); await refresh(); location.hash = ""; render(); startPresence(); }
@@ -893,6 +1064,7 @@ function renderLogin() {
 function renderSignup() {
   $("#root").innerHTML = `
   <div class="login-wrap"><div class="login">
+    <p style="margin:0 0 .7rem"><a href="#home" class="small">← Home</a></p>
     <div class="card" style="padding:0;overflow:hidden">
       <div class="login-hero" style="padding:1.2rem 1rem 1rem"><svg class="mark" style="width:64px;height:64px" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#FFFFFF" stroke-width="0.6" opacity="0.18"><path d="M0 12H120M0 24H120M0 36H120M0 48H120M0 60H120M0 72H120M0 84H120M0 96H120M0 108H120M12 0V120M24 0V120M36 0V120M48 0V120M60 0V120M72 0V120M84 0V120M96 0V120M108 0V120"/></g><path d="M28 96V38L60 74L92 38V96" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="miter"/><g stroke="#5CC8FF" stroke-width="2" fill="none"><path d="M28 20H92M28 14V26M92 14V26"/><path d="M106 38V96M100 38H112M100 96H112"/></g></svg><b>${esc(CONFIG.CLASS_NAME)}</b><small>MATHEMATICS</small></div>
       <div style="padding:1.4rem 1.8rem 1.8rem">
@@ -917,7 +1089,7 @@ function renderSignup() {
     $("#codeLbl").textContent = parent ? "Parent code(s) from your tutor" : "Class code from your tutor";
     $("#codeHelp").textContent = parent ? "Each child has a 6-letter parent code. For more than one child, enter all their codes separated by spaces." : "Your tutor gives each class a 6-letter code."; };
   $$("[name=role]", f).forEach(r => r.onchange = sync);
-  $("#toLogin").onclick = renderLogin;
+  $("#toLogin").onclick = () => { location.hash = "login"; };
   f.onsubmit = async e => {
     e.preventDefault(); $("#suErr").textContent = "";
     if (f.password.value !== $("#su_pw2").value) { $("#suErr").textContent = "The two passwords don't match."; return; }
