@@ -351,3 +351,20 @@ create policy "practice read" on public.question_practice for select using (publ
 create policy "practice write" on public.question_practice for all
   using (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()))
   with check (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()));
+
+-- A/L daily target: hours studied (one row per ticked hour)
+create table if not exists public.study_hours (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  day date not null, hour int not null check (hour between 0 and 23),
+  created_at timestamptz not null default now(),
+  unique (student_id, day, hour)
+);
+alter table public.study_hours enable row level security;
+grant select, insert, update, delete on public.study_hours to authenticated;
+drop policy if exists "study read" on public.study_hours;
+drop policy if exists "study write" on public.study_hours;
+create policy "study read" on public.study_hours for select using (public.is_tutor() or student_id in (select public.my_student_ids()));
+create policy "study write" on public.study_hours for all
+  using (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()))
+  with check (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()));
