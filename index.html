@@ -1712,7 +1712,7 @@ const TUTOR_VIEWS = {
         $$("[data-hwsubs]", el).forEach(r => r.onclick = () => go("hw-subs", r.dataset.hwsubs));
         $("#addTest", el).onclick = () => {
           const g = (c.name.match(/\d+/) || [""])[0].replace(/^0+/, "");
-          const base = `test${g || ""}`;
+          const base = c.level === "al" ? "testal" : `test${g || ""}`;
           modal(`Add a test student to ${c.name}`, `<p class="muted" style="margin-top:0">A real student login marked <b>TEST</b>. Sign in with it (best in a private/incognito window) to try everything as a student — open homework, hand in, see answers and marks. Test students don't count in class averages; delete it any time under Students & parents.</p>
             <label>Name</label><input name="full_name" required value="Test student (${esc(c.name)})">
             <div class="grid g2"><div><label>Username</label><input name="username" required pattern="[A-Za-z0-9._\\-]{3,30}" value="${base}"></div><div><label>Password (min 6) — choose your own</label><input name="password" required minlength="6" autocomplete="new-password"></div></div>`,
