@@ -339,7 +339,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v12", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v13", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -590,7 +590,7 @@ function seedDemo() {
   const M = (subject, kind, title, days, v) => db.marks.push({ id: newId(), student_id: als.id, subject, kind, title, taken_on: addDays(days), ...v, created_at: new Date().toISOString() });
   const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
   db.practice = [];
-  [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) [[11], [121, 122], [131, 132], [14], [15], [161, 162], [17]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: pq, year: y })); if (Math.random() < 0.4 - qi * 0.04) db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: q, year: y }); } });
+  [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) [[11], [121, 122], [131, 132], [14], [15], [161, 162], [17]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: pq, year: y })); if (Math.random() < 0.4 - qi * 0.04) [[111, 112], [121, 122], [13], [141, 142], [151, 152], [16], [171, 172]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: pq, year: y })); } });
   for (let k = 0; k < 22; k++) { const g = k * 1.3; const p = Math.min(98, rnd(38, 52) + g), a = Math.min(98, rnd(32, 48) + g); M("cm", "past", `${2000 + k} A/L`, -170 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 21; k++) { const g = k * 1.4; const p = Math.min(98, rnd(35, 50) + g), a = Math.min(98, rnd(30, 46) + g); M("cm", "model", `Model paper ${k + 1}`, -165 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 12; k++) { const mc = Math.min(50, rnd(24, 32) + Math.round(k * .7)), es = Math.min(50, rnd(18, 27) + Math.round(k * .6)); M("phys", "past", `${2012 + k} A/L`, -120 + k * 9, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
@@ -1329,6 +1329,20 @@ const PURE_QS = [
   [162, "Question 16 (b)", "වෘත්තය"],
   [17, "Question 17", "ත්‍රිකෝණමිතිය"],
 ];
+const APPLIED_QS = [
+  [111, "Question 11 (a)", "ප්‍රවේග-කාල වක්‍ර"],
+  [112, "Question 11 (b)", "සාපේක්ෂ ප්‍රවේගය"],
+  [121, "Question 12 (a)", "සාපේක්ෂ ත්වරණය"],
+  [122, "Question 12 (b)", "වෘත්තාකාර චලිතය"],
+  [13, "Question 13", "සරල අනුවර්තී චලිතය"],
+  [141, "Question 14 (a)", "දෛශික"],
+  [142, "Question 14 (b)", "ඒකතල බල පද්ධති"],
+  [151, "Question 15 (a)", "සන්ධි කළ දඬු"],
+  [152, "Question 15 (b)", "රාමු සැකිලි"],
+  [16, "Question 16", "ගුරුත්ව කේන්ද්‍රය"],
+  [171, "Question 17 (a)", "සම්භාවිතාව"],
+  [172, "Question 17 (b)", "සංඛ්‍යානය"],
+];
 const PHYS_UNITS = [
   [2, "යාන්ත්‍ර විද්‍යාව", ""],
   [3, "දෝලන හා තරංග", ""],
@@ -1343,7 +1357,7 @@ const PHYS_UNITS = [
   [11, "පදාර්ථය හා විකිරණ", ""],
 ];
 const PP_CFG = {
-  cm: { papers: [["pure", "Pure maths (Paper I)"], ["applied", "Applied maths (Paper II)"]], items: PP_QS, itemsBy: { pure: PURE_QS }, note: "Questions 11–17 from every A/L paper, 2000–2025." },
+  cm: { papers: [["pure", "Pure maths (Paper I)"], ["applied", "Applied maths (Paper II)"]], items: PP_QS, itemsBy: { pure: PURE_QS, applied: APPLIED_QS }, note: "Questions 11–17 from every A/L paper, 2000–2025." },
   phys: { papers: [["essay", "Essay questions by lesson"]], items: PHYS_UNITS, note: "Essay questions from every A/L paper, 2000–2025, sorted by lesson." },
 };
 S.ppSubj = "cm"; S.ppPaper = "pure";
