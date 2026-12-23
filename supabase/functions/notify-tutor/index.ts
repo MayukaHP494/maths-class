@@ -1,8 +1,8 @@
 // Edge function: notify-tutor
-// Sends the tutor a WhatsApp message (via the free CallMeBot API) when a student hands in homework.
-// Called by the website right after a hand-in. Needs two secrets on the Supabase project:
-//   CALLMEBOT_PHONE  - tutor's WhatsApp number with country code, e.g. +94789156450
-//   CALLMEBOT_APIKEY - the key CallMeBot sent to that number
+// Sends the tutor an alert when a student hands in homework.
+// Telegram (preferred): secret TELEGRAM_BOT_TOKEN from @BotFather. The tutor sends /start to the bot once;
+//   the chat id is then found automatically and remembered in public.app_settings.
+// WhatsApp (fallback, CallMeBot): secrets CALLMEBOT_PHONE + CALLMEBOT_APIKEY.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 function envKey(legacy: string, modern: string): string {
@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     if (test) {
       const { data: me } = await admin.from("profiles").select("role").eq("id", u.user.id).single();
       if (me?.role !== "tutor") return json({ error: "Only the tutor can send a test" }, 403);
-      text = "✅ Test from your class website — WhatsApp alerts for homework hand-ins are working.";
+      text = "✅ Test from your class website — homework hand-in alerts are working.";
     } else {
       const { data: sub } = await admin.from("submissions").select("id, created_at, file_paths, homework_id, student_id").eq("id", submission_id).single();
       if (!sub) return json({ error: "Submission not found" }, 404);
@@ -51,10 +51,26 @@ Deno.serve(async (req) => {
       const n = (sub.file_paths ?? []).length;
       text = `📥 ${st.is_test ? "[TEST] " : ""}${st.full_name} (${cls?.name ?? "class"}) handed in "${hw?.title ?? "homework"}" — ${n} file${n === 1 ? "" : "s"}, ${when}.\nReview: ${SITE}#marking`;
     }
-    if (!phone || !apikey) return json({ skipped: "WhatsApp alerts not set up yet (CALLMEBOT_PHONE / CALLMEBOT_APIKEY missing)" });
+    const tg = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
+    if (tg) {
+      let chat = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
+      if (!chat) { const { data: row } = await admin.from("app_settings").select("value").eq("key", "telegram_chat_id").maybeSingle(); chat = row?.value ?? ""; }
+      if (!chat) {
+        const up = await (await fetch(`https://api.telegram.org/bot${tg}/getUpdates`)).json();
+        const msgs = (up?.result ?? []).map((x: any) => x.message).filter((m: any) => m?.chat?.type === "private");
+        const m = msgs.reverse().find((m: any) => /^\/start/.test(m.text ?? "")) ?? msgs[0];
+        if (!m) return json({ skipped: "Open your Telegram bot and press Start (or send /start), then try again." });
+        chat = String(m.chat.id);
+        await admin.from("app_settings").upsert({ key: "telegram_chat_id", value: chat });
+      }
+      const r = await fetch(`https://api.telegram.org/bot${tg}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) });
+      const j = await r.json().catch(() => ({}));
+      return json({ sent: !!j.ok, via: "telegram", info: j.ok ? "" : (j.description ?? `status ${r.status}`) });
+    }
+    if (!phone || !apikey) return json({ skipped: "Alerts not set up yet — add the TELEGRAM_BOT_TOKEN secret in Supabase." });
     const r = await fetch(`https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(phone)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(apikey)}`);
     const body = (await r.text()).slice(0, 300);
-    return json({ sent: r.ok, status: r.status, info: body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) });
+    return json({ sent: r.ok, via: "whatsapp", status: r.status, info: body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) });
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);
   }

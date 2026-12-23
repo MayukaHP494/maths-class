@@ -368,3 +368,9 @@ create policy "study read" on public.study_hours for select using (public.is_tut
 create policy "study write" on public.study_hours for all
   using (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()))
   with check (public.is_tutor() or student_id in (select id from public.students where user_id = auth.uid()));
+
+-- Small key/value settings used by edge functions (e.g. remembered Telegram chat id)
+create table if not exists public.app_settings (key text primary key, value text, updated_at timestamptz not null default now());
+alter table public.app_settings enable row level security;
+drop policy if exists "settings tutor" on public.app_settings;
+create policy "settings tutor" on public.app_settings for all using (public.is_tutor()) with check (public.is_tutor());
