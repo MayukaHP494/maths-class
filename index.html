@@ -216,6 +216,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .sd-h.on{color:#fff}.sd-h:disabled{cursor:default}
 .sd-pick{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px -10px rgba(10,42,102,.35);padding:.7rem;display:flex;flex-wrap:wrap;gap:.4rem;max-width:300px}
 .sd-pick button{font-size:.85rem;padding:.45em .8em;border-radius:9px;font-weight:700}
+.pq-chips{display:flex;flex-wrap:wrap;gap:.35rem .7rem;margin-top:.35rem}.pq-chip{font-size:.82rem;color:#56607a;white-space:nowrap}.pq-chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.3em}.pq-chip b{color:#0A2A66}
 .sd-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.35em;vertical-align:middle}
 .sd-sub{display:grid;grid-template-columns:minmax(9.5em,auto) 3.4em 1fr 2.8em;white-space:nowrap;align-items:center;gap:.5rem;margin:.35rem 0;font-size:.92rem}
 .sd-sub i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:.4em}
@@ -354,7 +355,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v15", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v16", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -419,7 +420,7 @@ function makeDemoBackend() {
       });
     },
     async setStudy(p, subject) { db.study = db.study || []; const same = x => x.student_id === p.student_id && x.day === p.day && x.hour === p.hour; db.study = db.study.filter(x => !same(x)); if (subject) db.study.push({ id: newId(), ...p, subject }); save(); },
-    async togglePractice(p, on) { db.practice = db.practice || []; const same = x => x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question && x.year === p.year; if (on) { if (!db.practice.some(same)) db.practice.push({ id: newId(), ...p }); } else db.practice = db.practice.filter(x => !same(x)); save(); },
+    async togglePractice(p, on) { db.practice = db.practice || []; const same = x => x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question && x.year === p.year; if (on) { if (!db.practice.some(same)) db.practice.push({ id: newId(), ...p, created_at: new Date().toISOString() }); } else db.practice = db.practice.filter(x => !same(x)); save(); },
     async testWhatsApp() { return { skipped: "Demo mode — alerts only work on the live site." }; },
     async addMark(m) { db.marks = db.marks || []; db.marks.push({ id: newId(), created_at: new Date().toISOString(), ...m }); save(); },
     async deleteMark(id) { db.marks = (db.marks || []).filter(m => m.id !== id); save(); },
@@ -608,7 +609,7 @@ function seedDemo() {
   const M = (subject, kind, title, days, v) => db.marks.push({ id: newId(), student_id: als.id, subject, kind, title, taken_on: addDays(days), ...v, created_at: new Date().toISOString() });
   const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
   db.practice = [];
-  [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) [[11], [121, 122], [131, 132], [14], [15], [161, 162], [17]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: pq, year: y })); if (Math.random() < 0.4 - qi * 0.04) [[111, 112], [121, 122], [13], [141, 142], [151, 152], [16], [171, 172]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: pq, year: y })); } });
+  [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) [[11], [121, 122], [131, 132], [14], [15], [161, 162], [17]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: pq, year: y, created_at: new Date(Date.now() - Math.floor(Math.random() * 40) * 864e5).toISOString() })); if (Math.random() < 0.4 - qi * 0.04) [[111, 112], [121, 122], [13], [141, 142], [151, 152], [16], [171, 172]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: pq, year: y, created_at: new Date(Date.now() - Math.floor(Math.random() * 40) * 864e5).toISOString() })); } });
   db.study = [];
   for (let d = -75; d <= -1; d++) { const day = addDays(d); if (Math.random() < 0.15) continue; const blocks = [[9, 12], [14, 17], [19, 22]]; blocks.forEach(([a, b]) => { if (Math.random() < 0.6) { const sj = ["cm", "phys", "chem"][Math.floor(Math.random() * 3)]; for (let h = a; h < b; h++) if (Math.random() < 0.85) db.study.push({ id: newId(), student_id: als.id, day, hour: h, subject: sj }); } }); }
   for (let k = 0; k < 22; k++) { const g = k * 1.3; const p = Math.min(98, rnd(38, 52) + g), a = Math.min(98, rnd(32, 48) + g); M("cm", "past", `${2000 + k} A/L`, -170 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
@@ -1406,6 +1407,35 @@ const PP_CFG = {
 };
 S.ppSubj = "cm"; S.ppPaper = "pure";
 const practiceDone = (sid, subj, paper) => new Set((D().practice || []).filter(p => p.student_id === sid && p.subject === subj && p.paper === paper).map(p => p.question + "-" + p.year));
+
+function practiceDashHtml(st) {
+  const rows = (D().practice || []).filter(p => p.student_id === st.id);
+  const today = todayStr(), dOf = p => p.created_at ? ymd(new Date(p.created_at)) : "";
+  const byDay = {}; rows.forEach(p => { const d = dOf(p); if (!d) return; const o = byDay[d] = byDay[d] || { cm: 0, phys: 0, chem: 0, "": 0 }; o[p.subject in o ? p.subject : ""]++; });
+  const sum = (a, b) => { const o = { cm: 0, phys: 0, chem: 0, "": 0 }; for (let d = a; d <= b; d = shiftDay(d, 1)) if (byDay[d]) for (const k in o) o[k] += byDay[d][k]; return o; };
+  const tot = o => o.cm + o.phys + o.chem + o[""];
+  const ws = weekStart(today), ms = today.slice(0, 8) + "01";
+  const tO = sum(today, today), wO = sum(ws, today), mO = sum(ms, today);
+  const days = Object.keys(byDay).sort(), first = days[0] || today;
+  const allO = { cm: 0, phys: 0, chem: 0, "": 0 }; rows.forEach(p => { allO[p.subject in allO ? p.subject : ""]++; });
+  let nDays = 0; for (let d = first; d <= today; d = shiftDay(d, 1)) nDays++;
+  const avg = nDays ? Math.round(tot(allO) / nDays * 10) / 10 : 0;
+  let streak = 0; for (let d = tot(tO) ? today : shiftDay(today, -1); byDay[d] && tot(byDay[d]); d = shiftDay(d, -1)) streak++;
+  const possible = k => { const c = PP_CFG[k]; return c ? c.papers.reduce((a, [pk]) => a + ((c.itemsBy && c.itemsBy[pk]) || c.items).length, 0) * PP_YEARS.length : 0; };
+  const line = o => SD_SUBJ.map(([k, l, c]) => `<span class="pq-chip"><i style="background:${c}"></i>${l.replace("Combined Maths", "C. Maths")} <b>${o[k]}</b></span>`).join("");
+  const kpi = (l, o, sub) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${tot(o)}<span class="muted" style="font-size:1rem"> questions</span></div><div class="pq-chips">${line(o)}</div>${sub ? `<div class="small muted" style="margin-top:.3rem">${sub}</div>` : ""}</div>`;
+  const last14 = Array.from({ length: 14 }, (_, i) => shiftDay(today, i - 13)).map(d => { const o = byDay[d] || { cm: 0, phys: 0, chem: 0, "": 0 }; return { label: fmtShort(d).replace(" ", "\u00a0"), title: fmtDate(d), v: tot(o), parts: sdParts(o), tip: SD_SUBJ.filter(([k]) => o[k]).map(([k, l]) => `${l} ${o[k]}`).join(", "), hi: d === today }; });
+  const legend = `<div class="pm-legend" style="margin:.2rem 0 .4rem">${SD_SUBJ.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+  const cover = SD_SUBJ.map(([k, l, c]) => { const p = possible(k), n = allO[k]; return `<div class="sd-sub"><span><i style="background:${c}"></i>${l}</span><b>${n}</b><span class="sd-bar"><em style="width:${p ? n / p * 100 : 0}%;background:${c}"></em></span><span class="muted small">${p ? Math.round(n / p * 100) : 0}%</span></div>`; }).join("");
+  return `<div class="grid g4" style="margin-bottom:1rem">
+      ${kpi("Today", tO, streak ? `🔥 ${streak}-day streak` : "")}
+      ${kpi("This week", wO)}
+      ${kpi("This month", mO)}
+      <div class="card kpi"><div class="l">Average per day</div><div class="v">${avg}<span class="muted" style="font-size:1rem"> questions</span></div><div class="small muted">${tot(allO)} questions since ${days.length ? fmtDate(first) : "—"}</div></div></div>
+    <div class="grid g2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);margin-bottom:1rem">
+      <div class="card"><h2>📅 Questions done — last 14 days</h2>${legend}${barsSvg(last14, { unit: "questions", W: 620 })}</div>
+      <div class="card"><h2>🎯 Past paper coverage</h2><p class="small muted" style="margin-top:0">Questions done out of every question from 2000–2025.</p>${cover}</div></div>`;
+}
 function practiceHtml(st) {
   if (!isAL(st)) return "";
   const ed = canEditMarks(st), subj = S.ppSubj;
@@ -1423,7 +1453,7 @@ function practiceHtml(st) {
       <div class="pp-bar"><i style="width:${pctv}%"></i></div>
       <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(label)}${topic ? " " + esc(topic) : ""}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
   }).join("");
-  return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
+  return practiceDashHtml(st) + `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
     <div class="small muted">${cfg.note}${ed ? " Tap a year when you've finished that question — it turns green." : ""}</div></div></div>
     <div style="margin-top:.8rem">${subTabs}${paperTabs}</div><div class="pp-list">${qs}</div></div>`;
 }
