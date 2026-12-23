@@ -413,6 +413,7 @@ function makeDemoBackend() {
     },
     async toggleStudy(p, on) { db.study = db.study || []; const same = x => x.student_id === p.student_id && x.day === p.day && x.hour === p.hour; if (on) { if (!db.study.some(same)) db.study.push({ id: newId(), ...p }); } else db.study = db.study.filter(x => !same(x)); save(); },
     async togglePractice(p, on) { db.practice = db.practice || []; const same = x => x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question && x.year === p.year; if (on) { if (!db.practice.some(same)) db.practice.push({ id: newId(), ...p }); } else db.practice = db.practice.filter(x => !same(x)); save(); },
+    async testWhatsApp() { return { skipped: "Demo mode — WhatsApp alerts only work on the live site." }; },
     async addMark(m) { db.marks = db.marks || []; db.marks.push({ id: newId(), created_at: new Date().toISOString(), ...m }); save(); },
     async deleteMark(id) { db.marks = (db.marks || []).filter(m => m.id !== id); save(); },
     async addNote(sid, message, file) {
@@ -754,9 +755,11 @@ function makeLiveBackend() {
       }
       const sub = chk(await sb.from("submissions").insert({ homework_id: homeworkId, student_id: studentId, file_paths: paths }).select().single());
       if (CONFIG.AI_MARKING) fn("mark-submission", { submission_id: sub.id }).catch(e => console.warn("marking:", e.message));
+      fn("notify-tutor", { submission_id: sub.id }).catch(e => console.warn("notify:", e.message));
       return sub;
     },
     async runMarking(subId) { await fn("mark-submission", { submission_id: subId }); },
+    async testWhatsApp() { return fn("notify-tutor", { test: true }); },
     async saveResults(subId, rows, feedback, points, status, totals) {
       if (rows.length) chk(await sb.from("question_results").upsert(rows.map(r => ({ ...r, submission_id: subId }))));
       const sub = S.data.submissions.find(s => s.id === subId);
@@ -2207,7 +2210,7 @@ const TUTOR_VIEWS = {
     const cls = D().classes, sts = D().students.slice().sort((a, b) => a.full_name.localeCompare(b.full_name)), pars = D().parents.slice().sort((a, b) => a.full_name.localeCompare(b.full_name));
     const parentsOf = sid => pars.filter(p => p.student_ids.includes(sid)).map(p => p.full_name).join(", ");
     return {
-      html: `<div class="pagehead"><div><h1>Students & parents</h1><div class="muted">Create logins here, or let families sign up themselves with the class code (students) or parent codes (parents). One parent login can see several children.</div></div></div>
+      html: `<div class="pagehead"><div><h1>Students & parents</h1><div class="muted">Create logins here, or let families sign up themselves with the class code (students) or parent codes (parents). One parent login can see several children.</div></div><button class="btn-sm" id="waTest" title="Send yourself a test WhatsApp alert">📲 Test WhatsApp alert</button></div>
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Classes</h2><button class="btn-sm" id="addClass">＋ Add class</button></div>
         ${cls.length ? cls.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b> <span class="muted small">${esc(c.syllabus || "")} · ${studentsIn(c.id).length} students · class code <code style="font-weight:700;letter-spacing:.1em">${esc(c.join_code || "—")}</code></span></div><button class="btn-sm" data-editclass="${c.id}">Edit</button><button class="btn-sm btn-danger" data-delclass="${c.id}">Delete</button></div>`).join("") : `<div class="empty">No classes yet.</div>`}</div>
       <div class="card" style="margin-bottom:1rem"><div class="row"><h2 class="grow">Students (${sts.length})</h2><button class="btn-sm btn-primary" id="addStudent">＋ Add student</button></div>
@@ -2221,6 +2224,7 @@ const TUTOR_VIEWS = {
           <td style="text-align:right;white-space:nowrap"><button class="btn-sm" data-kids="${p.id}">Children</button> <button class="btn-sm" data-pw="${p.id}" data-pwname="${esc(p.full_name)}">Password</button> <button class="btn-sm btn-danger" data-delpar="${p.id}">✕</button></td></tr>`).join("") || `<tr><td colspan="4" class="empty">No parents yet.</td></tr>`}
         </table></div></div>`,
       mount(el) {
+        $("#waTest", el).onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const r = await api.testWhatsApp(); if (r.sent) toast("Test message sent — check WhatsApp"); else if (r.skipped) toast(r.skipped, true); else toast("CallMeBot said: " + (r.info || "status " + r.status), true); } catch (err) { toast(err.message, true); } b.disabled = false; };
         const after = async msg => { await refresh(); render(); toast(msg); };
         const kidChecks = (sel = []) => `<div class="check-list">${sts.map(s => `<label><input type="checkbox" name="kid" value="${s.id}" ${sel.includes(s.id) ? "checked" : ""}> ${esc(s.full_name)} <span class="muted small">${esc(classOf(s.class_id)?.name || "")}</span></label>`).join("") || `<p class="muted">Add students first.</p>`}</div>`;
         const classForm = (c = {}) => `<label>Class name</label><input name="name" required value="${esc(c.name || "")}" placeholder="Grade 8 — Maths"><label>Syllabus / description</label><input name="syllabus" value="${esc(c.syllabus || "")}" placeholder="UK KS3 · Year 8"><label class="row" style="gap:.5rem;margin-top:.8rem;font-weight:600"><input type="checkbox" name="level_al" style="width:auto" ${'${'}c.level === "al" ? "checked" : ""}> A/L class <span class="muted small" style="font-weight:400">— students get Paper marks (Combined Maths, Physics, Chemistry)</span></label>`;
