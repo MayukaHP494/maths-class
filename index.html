@@ -1390,8 +1390,10 @@ const CHEM_UNITS = [
   [3, "රසායනික ගණනය කිරීම්", ""],
   [4, "පදාර්ථයේ වායු අවස්ථාව", ""],
   [5, "ශක්ති විද්‍යාව", ""],
-  [6, "අකාබනික රසායනය", ""],
-  [7, "කාබනික රසායනය", ""],
+  [6, "අකාබනික රසායනය", "ව්‍යුහගත රචනා"],
+  [61, "අකාබනික රසායනය", "රචනා"],
+  [7, "කාබනික රසායනය", "ව්‍යුහගත රචනා"],
+  [71, "කාබනික රසායනය", "රචනා"],
   [11, "රසායනික චාලක විද්‍යාව", ""],
   [12, "සමතුලිතතාව", ""],
   [13, "විද්‍යුත් රසායනය", ""],
@@ -1417,7 +1419,7 @@ function practiceHtml(st) {
   const paperTabs = `<div class="pp-papers">${papers.map(([k, l]) => { const ids = new Set(itemsFor(k).map(x => x[0])); const n = (D().practice || []).filter(p => p.student_id === st.id && p.subject === subj && p.paper === k && ids.has(p.question)).length; return `<button class="${k === paper ? "on" : ""}" data-pppaper="${k}">${l}<span>${n} / ${itemsFor(k).length * PP_YEARS.length}</span></button>`; }).join("")}</div>`;
   const qs = items.map(([q, label, topic]) => {
     const n = PP_YEARS.filter(y => done.has(q + "-" + y)).length, pctv = Math.round(n / PP_YEARS.length * 100);
-    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><div><b class="${topic ? "" : "pp-si"}">${esc(label)}</b>${topic ? ` <span class="pp-si pp-topic">${esc(topic)}</span>` : ""}</div><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
+    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><div><b class="${topic && /^Question/.test(label) ? "" : "pp-si"}">${esc(label)}</b>${topic ? ` <span class="pp-si pp-topic">${esc(topic)}</span>` : ""}</div><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
       <div class="pp-bar"><i style="width:${pctv}%"></i></div>
       <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(label)}${topic ? " " + esc(topic) : ""}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
   }).join("");
