@@ -1639,9 +1639,9 @@ function dashboardHtml(st, backLink, noPace) {
     <div class="card"><h2>📝 Homework</h2>
       ${recent.length ? recent.map(h => { const sub = subFor(h.id, st.id); return `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">Due ${fmtDate(h.due_date)}</div></div>${hwStatusChip(h, sub)}</div>`; }).join("") : `<div class="empty">No homework set on the portal yet.<br><a href="#homework">See homework done in class →</a></div>`}
     </div>
-    <div class="card"><h2>📚 In class</h2>
-      ${cls ? `<div class="row" style="justify-content:space-between"><span>Syllabus progress</span><b>${cp}%</b></div>${bar(cp, "")}
-      <p><span class="muted small">Now learning</span><br><b>${esc(cur?.title || sessionInfo(cls).focus || "—")}</b></p>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📚 In class</h2>${cls && curRole() === "tutor" ? `<button class="btn-sm" data-editsess="${cls.id}">✏️ Change date & topic</button>` : ""}</div>
+      ${cls ? `<div class="row" style="justify-content:space-between;margin-top:.8rem"><span>Syllabus progress</span><b>${cp}%</b></div>${bar(cp, "")}
+      <p><span class="muted small">Now learning</span><br><b>${esc(sessionInfo(cls).focus || cur?.title || "—")}</b></p>
       <div class="notice"><b>Next session${sessionInfo(cls).date ? " · " + fmtDate(sessionInfo(cls).date) : ""}</b><br>${nl2br(sessionInfo(cls).plan || "To be announced.")}</div>
       <p style="margin-bottom:0"><a href="#progress">See all lessons →</a></p>` : `<div class="empty">Not in a class yet.</div>`}
     </div>
@@ -1772,13 +1772,45 @@ const dayMs = 864e5;
 const parseD = d => new Date(d + "T00:00:00");
 // Next session, worked out live: the date rolls forward a week at a time once it has passed,
 // and the topic follows the first lesson that isn't marked as taught yet.
+
+function lessonOptions(c, sel) {
+  const ls = lessonsOf(c.id).filter(l => l.status !== "done");
+  return `<option value="" ${!sel ? "selected" : ""}>Automatic — next lesson in the syllabus</option>` + ls.map(l => `<option value="${l.id}" ${sel === l.id ? "selected" : ""}>${esc((l.unit ? l.unit + " — " : "") + l.title)}</option>`).join("") + `<option value="custom" ${sel === "custom" ? "selected" : ""}>Other topic (type it below)…</option>`;
+}
+function editSession(cid) {
+  const c = classOf(cid); if (!c) return;
+  const si = sessionInfo(c), sel = c.next_lesson_id || "";
+  const planNext = (si.plan.match(/^Next: .*$/m) || [""])[0];
+  const classTime = (si.plan.match(/^Class time: .*$/m) || [""])[0];
+  modal(`Next session — ${c.name}`, `
+    <label>Date of next session</label><input type="date" name="date" value="${esc(si.date || "")}">
+    <label>Lesson / topic</label><select name="lesson" id="sessLesson">${lessonOptions(c, sel)}</select>
+    <div id="sessCustom" style="${sel === "custom" ? "" : "display:none"}"><label>Topic name</label><input name="topic" value="${esc(sel === "custom" ? c.current_focus || "" : "")}" placeholder="e.g. Revision — Number"></div>
+    <label>What we'll cover (shown to the student and parent)</label><textarea name="plan" rows="4">${esc(si.plan || "")}</textarea>
+    <p class="small muted" style="margin:.3rem 0 0">Pick a lesson and the “Next:” line updates by itself. After this date, the next session moves on a week automatically.</p>`,
+    { submit: "Save", onSubmit: async fd => {
+      const lesson = fd.get("lesson") || null, custom = lesson === "custom";
+      const topic = (fd.get("topic") || "").trim();
+      if (custom && !topic) throw new Error("Type the topic name.");
+      let plan = (fd.get("plan") || "").trim();
+      const L = lesson && !custom ? lessonsOf(c.id).find(l => l.id === lesson) : null;
+      const title = custom ? topic : L ? L.title : null;
+      if (title) { const line = custom ? `Next: ${topic}` : `Next: ${title} — notes, worked examples and the IXL skill examples from the tute.`; plan = /^Next: .*$/m.test(plan) ? plan.replace(/^Next: .*$/m, line) : (plan ? plan + "\n" : "") + line; }
+      await api.saveClass({ ...c, next_session_date: fd.get("date") || null, next_lesson_id: lesson, current_focus: custom ? topic : (L ? `${L.unit ? L.unit + " — " : ""}${L.title}` : c.current_focus), next_session_plan: plan });
+      await refresh(); render(); toast("Next session updated");
+    } });
+  const s = $("#sessLesson"); if (s) s.onchange = () => { $("#sessCustom").style.display = s.value === "custom" ? "" : "none"; };
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-editsess]"); if (b) editSession(b.dataset.editsess); });
 function sessionInfo(c) {
   if (!c) return { date: null, plan: "", focus: "", next: null };
   let date = c.next_session_date || null;
   if (date) { const t = todayStr(); let d = parseD(date), guard = 0;
     while (date < t && guard++ < 200) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7); date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; } }
   const ls = lessonsOf(c.id);
-  const next = ls.find(l => l.status === "in_progress") || ls.find(l => l.status === "upcoming") || null;
+  const custom = c.next_lesson_id === "custom";
+  const picked = !custom && c.next_lesson_id ? ls.find(l => l.id === c.next_lesson_id && l.status !== "done") : null;
+  const next = custom ? null : (picked || ls.find(l => l.status === "in_progress") || ls.find(l => l.status === "upcoming") || null);
   const AUTO = / — notes, worked examples and the IXL skill examples from the tute\.$/m;
   let plan = c.next_session_plan || "";
   if (next && AUTO.test(plan)) plan = plan.replace(/^Next: .*$/m, `Next: ${next.title} — notes, worked examples and the IXL skill examples from the tute.`);
@@ -1858,7 +1890,7 @@ function progressHtml(cls) {
   return `<div class="pagehead"><div><h1>Class progress</h1><div class="muted">${esc(cls.name)}${cls.syllabus ? " · " + esc(cls.syllabus) : ""}</div></div></div>
   <div class="grid g3" style="margin-bottom:1rem">
     <div class="card kpi"><div class="l">Syllabus covered</div><div class="v">${cp}%</div>${bar(cp, "")}</div>
-    <div class="card kpi"><div class="l">Topics completed</div><div class="v">${done}<span class="muted" style="font-size:1rem"> / ${ls.length}</span></div><div class="small muted">Now: ${esc(cur?.title || cls.current_focus || "—")}</div></div>
+    <div class="card kpi"><div class="l">Topics completed</div><div class="v">${done}<span class="muted" style="font-size:1rem"> / ${ls.length}</span></div><div class="small muted">Now: ${esc(sessionInfo(cls).next?.title || sessionInfo(cls).focus || cur?.title || "—")}</div></div>
     <div class="card kpi"><div class="l">Next session</div><div class="v" style="font-size:1.3rem">${fmtDate(sessionInfo(cls).date)}</div><div class="small muted">Coming up: ${esc(next?.title || "—")}</div></div>
   </div>
   ${paceCard(cls, curRole() === "parent" ? "your child" : curRole() === "student" ? "you" : "the student")}
@@ -2294,7 +2326,7 @@ const TUTOR_VIEWS = {
         <div style="min-width:220px"><select id="clsPick">${cls.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
       <form id="sessForm" class="card" style="margin-bottom:1rem"><h2>🗓️ Dates & next session — ${esc(c.name)}</h2><p class="small muted" style="margin-top:0">The start and exam dates drive the pace & exam forecast that parents see.</p>
         <div class="grid g2"><div><label>Classes started on</label><input type="date" name="start_date" value="${esc(c.start_date || "")}"></div><div><label>Exam date</label><input type="date" name="exam_date" value="${esc(c.exam_date || "")}"></div></div>
-        <div class="grid g2"><div><label>Next session date</label><input type="date" name="next_session_date" value="${esc(sessionInfo(c).date || "")}"></div><div><label>Current focus</label><input name="current_focus" value="${esc(sessionInfo(c).focus || "")}" placeholder="e.g. Solving linear equations"></div></div>
+        <div class="grid g2"><div><label>Next session date</label><input type="date" name="next_session_date" value="${esc(sessionInfo(c).date || "")}"></div><div><label>Lesson / topic for next session</label><div class="row" style="gap:.4rem"><input value="${esc(sessionInfo(c).focus || "")}" disabled style="flex:1"><button type="button" class="btn-sm" data-editsess="${c.id}">Change</button></div><input type="hidden" name="current_focus" value="${esc(c.current_focus || "")}"></div></div>
         <label>What we'll cover next session</label><textarea name="next_session_plan" rows="3">${esc(sessionInfo(c).plan || "")}</textarea>
         <button class="btn-primary" type="submit" style="margin-top:.8rem">Save session plan</button></form>
       <form id="lessForm" class="card"><div class="row"><h2 class="grow">📚 Lessons · ${classProgress(c.id)}% covered</h2><button type="button" class="btn-sm" id="addL">＋ Add lesson</button></div>

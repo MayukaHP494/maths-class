@@ -377,3 +377,6 @@ create policy "settings tutor" on public.app_settings for all using (public.is_t
 
 -- Daily target: subject studied in each hour (cm / phys / chem)
 alter table public.study_hours add column if not exists subject text;
+
+-- Tutor-chosen lesson for the next session ('custom' = typed topic in current_focus)
+alter table public.classes add column if not exists next_lesson_id text;
