@@ -374,3 +374,6 @@ create table if not exists public.app_settings (key text primary key, value text
 alter table public.app_settings enable row level security;
 drop policy if exists "settings tutor" on public.app_settings;
 create policy "settings tutor" on public.app_settings for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- Daily target: subject studied in each hour (cm / phys / chem)
+alter table public.study_hours add column if not exists subject text;

@@ -212,7 +212,14 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 @media (max-width:760px){.pp-years{grid-template-columns:repeat(7,minmax(0,1fr))}}
 .sd-hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem}
 .sd-h{justify-content:center;padding:.55em 0;font-size:.82rem;font-weight:600;border-radius:9px;color:#56607a}
-.sd-h.on{background:#1f9d55;border-color:#1f9d55;color:#fff}.sd-h:disabled{cursor:default}
+.sd-h{flex-direction:column;gap:0;line-height:1.15}.sd-h small{font-size:.66rem;font-weight:700;opacity:.95}
+.sd-h.on{color:#fff}.sd-h:disabled{cursor:default}
+.sd-pick{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px -10px rgba(10,42,102,.35);padding:.7rem;display:flex;flex-wrap:wrap;gap:.4rem;max-width:300px}
+.sd-pick button{font-size:.85rem;padding:.45em .8em;border-radius:9px;font-weight:700}
+.sd-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.35em;vertical-align:middle}
+.sd-sub{display:grid;grid-template-columns:minmax(9.5em,auto) 3.4em 1fr 2.8em;white-space:nowrap;align-items:center;gap:.5rem;margin:.35rem 0;font-size:.92rem}
+.sd-sub i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:.4em}
+.sd-bar{height:8px;background:#e9edf5;border-radius:99px;overflow:hidden}.sd-bar em{display:block;height:100%}
 .sd-table tr.sd-zero td{color:#a0a6b8}
 .sd-today{font-size:1rem}.sd-today b{font-size:1.4rem;color:#0A2A66}
 .sd-heat{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
@@ -347,7 +354,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v14", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v15", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -411,7 +418,7 @@ function makeDemoBackend() {
         study: (db.study || []).filter(m => tutor || sids.includes(m.student_id)),
       });
     },
-    async toggleStudy(p, on) { db.study = db.study || []; const same = x => x.student_id === p.student_id && x.day === p.day && x.hour === p.hour; if (on) { if (!db.study.some(same)) db.study.push({ id: newId(), ...p }); } else db.study = db.study.filter(x => !same(x)); save(); },
+    async setStudy(p, subject) { db.study = db.study || []; const same = x => x.student_id === p.student_id && x.day === p.day && x.hour === p.hour; db.study = db.study.filter(x => !same(x)); if (subject) db.study.push({ id: newId(), ...p, subject }); save(); },
     async togglePractice(p, on) { db.practice = db.practice || []; const same = x => x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question && x.year === p.year; if (on) { if (!db.practice.some(same)) db.practice.push({ id: newId(), ...p }); } else db.practice = db.practice.filter(x => !same(x)); save(); },
     async testWhatsApp() { return { skipped: "Demo mode — alerts only work on the live site." }; },
     async addMark(m) { db.marks = db.marks || []; db.marks.push({ id: newId(), created_at: new Date().toISOString(), ...m }); save(); },
@@ -603,7 +610,7 @@ function seedDemo() {
   db.practice = [];
   [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) [[11], [121, 122], [131, 132], [14], [15], [161, 162], [17]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: pq, year: y })); if (Math.random() < 0.4 - qi * 0.04) [[111, 112], [121, 122], [13], [141, 142], [151, 152], [16], [171, 172]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: pq, year: y })); } });
   db.study = [];
-  for (let d = -75; d <= -1; d++) { const day = addDays(d); if (Math.random() < 0.15) continue; const blocks = [[9, 12], [14, 17], [19, 22]]; blocks.forEach(([a, b]) => { if (Math.random() < 0.6) for (let h = a; h < b; h++) if (Math.random() < 0.85) db.study.push({ id: newId(), student_id: als.id, day, hour: h }); }); }
+  for (let d = -75; d <= -1; d++) { const day = addDays(d); if (Math.random() < 0.15) continue; const blocks = [[9, 12], [14, 17], [19, 22]]; blocks.forEach(([a, b]) => { if (Math.random() < 0.6) { const sj = ["cm", "phys", "chem"][Math.floor(Math.random() * 3)]; for (let h = a; h < b; h++) if (Math.random() < 0.85) db.study.push({ id: newId(), student_id: als.id, day, hour: h, subject: sj }); } }); }
   for (let k = 0; k < 22; k++) { const g = k * 1.3; const p = Math.min(98, rnd(38, 52) + g), a = Math.min(98, rnd(32, 48) + g); M("cm", "past", `${2000 + k} A/L`, -170 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 21; k++) { const g = k * 1.4; const p = Math.min(98, rnd(35, 50) + g), a = Math.min(98, rnd(30, 46) + g); M("cm", "model", `Model paper ${k + 1}`, -165 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 12; k++) { const mc = Math.min(50, rnd(24, 32) + Math.round(k * .7)), es = Math.min(50, rnd(18, 27) + Math.round(k * .6)); M("phys", "past", `${2012 + k} A/L`, -120 + k * 9, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
@@ -660,12 +667,12 @@ function makeLiveBackend() {
       const marks = marksRes.error ? [] : marksRes.data;
       const prRes = await sb.from("question_practice").select("*");
       const practice = prRes.error ? [] : prRes.data;
-      const stRes = await sb.from("study_hours").select("student_id, day, hour");
+      const stRes = await sb.from("study_hours").select("student_id, day, hour, subject");
       const study = stRes.error ? [] : stRes.data;
       return { classes, students, parents, lessons, homeworks, questions, submissions, results, notes, marks, practice, study };
     },
-    async toggleStudy(p, on) {
-      if (on) chk(await sb.from("study_hours").upsert(p, { onConflict: "student_id,day,hour", ignoreDuplicates: true }));
+    async setStudy(p, subject) {
+      if (subject) chk(await sb.from("study_hours").upsert({ ...p, subject }, { onConflict: "student_id,day,hour" }));
       else chk(await sb.from("study_hours").delete().match(p));
     },
     async togglePractice(p, on) {
@@ -1437,7 +1444,12 @@ const shiftDay = (s, n) => { const d = dayObj(s); d.setDate(d.getDate() + n); re
 const weekStart = s => { const d = dayObj(s); const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); return ymd(d); };
 const hourLbl = h => { const f = x => `${((x + 11) % 12) + 1}${x < 12 || x === 24 ? "am" : "pm"}`; return `${f(h)}–${f(h + 1)}`; };
 S.studyDay = null;
-function studyMap(sid) { const m = {}; (D().study || []).forEach(r => { if (r.student_id !== sid) return; (m[r.day] = m[r.day] || new Set()).add(+r.hour); }); return m; }
+const SD_SUBJ = [["cm", "Combined Maths", "#1F5FD1"], ["phys", "Physics", "#e08a00"], ["chem", "Chemistry", "#1f9d55"]];
+const sdCol = k => (SD_SUBJ.find(x => x[0] === k) || [, , "#9aa3b8"])[2];
+const sdName = k => (SD_SUBJ.find(x => x[0] === k) || [, "Not set"])[1];
+function studyMap(sid) { const m = {}; (D().study || []).forEach(r => { if (r.student_id !== sid) return; (m[r.day] = m[r.day] || new Map()).set(+r.hour, r.subject || ""); }); return m; }
+const sdBySubj = (map, a, b) => { const o = { cm: 0, phys: 0, chem: 0, "": 0 }; for (let d = a; d <= b; d = shiftDay(d, 1)) (map[d] || new Map()).forEach(sj => { o[sj in o ? sj : ""]++; }); return o; };
+const sdParts = o => [...SD_SUBJ.map(([k, , c]) => ({ v: o[k], col: c })), { v: o[""], col: "#c3c9d6" }];
 function barsSvg(data, { unit = "h", target = null, max = null, W = 900 } = {}) {
   const n = data.length; if (!n) return `<div class="empty">No data yet.</div>`;
   const H = W < 700 ? 240 : 220, P = { l: 36, r: 12, t: 18, b: 34 }, iw = W - P.l - P.r, ih = H - P.t - P.b;
@@ -1446,7 +1458,9 @@ function barsSvg(data, { unit = "h", target = null, max = null, W = 900 } = {}) 
   let g = ""; for (let v = 0; v <= M; v += Math.max(1, Math.round(M / 4))) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e8f0"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7089">${v}</text>`;
   const step = Math.ceil(n / 16);
   const bars = data.map((d, i) => { const x = P.l + i * bw + bw * .15, w = bw * .7, hgt = y(0) - y(d.v);
-    return `<rect x="${x}" y="${y(d.v)}" width="${w}" height="${Math.max(0, hgt)}" rx="3" fill="${d.hi ? "#1F5FD1" : "#7fb2f0"}"><title>${esc(d.title || d.label)}: ${d.v} ${unit}</title></rect>` +
+    let rects; if (d.parts) { let acc = 0; rects = d.parts.filter(p => p.v).map(p => { const r = `<rect x="${x}" y="${y(acc + p.v)}" width="${w}" height="${Math.max(0, y(acc) - y(acc + p.v))}" fill="${p.col}" opacity="${d.hi ? 1 : .85}"/>`; acc += p.v; return r; }).join("") + `<rect x="${x}" y="${y(d.v)}" width="${w}" height="${Math.max(0, hgt)}" fill="transparent"><title>${esc(d.title || d.label)}: ${d.v} ${unit}${d.tip ? " — " + esc(d.tip) : ""}</title></rect>`; }
+    else rects = `<rect x="${x}" y="${y(d.v)}" width="${w}" height="${Math.max(0, hgt)}" rx="3" fill="${d.hi ? "#1F5FD1" : "#7fb2f0"}"><title>${esc(d.title || d.label)}: ${d.v} ${unit}</title></rect>`;
+    return rects +
       (d.v && n <= 16 ? `<text x="${x + w / 2}" y="${y(d.v) - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0A2A66">${d.v}</text>` : "") +
       (i % step === 0 || i === n - 1 ? `<text x="${x + w / 2}" y="${H - 14}" text-anchor="middle" font-size="10" fill="#6b7089">${esc(d.label)}</text>` : ""); }).join("");
   const tl = target ? `<line x1="${P.l}" x2="${W - P.r}" y1="${y(target)}" y2="${y(target)}" stroke="#1f9d55" stroke-dasharray="4 4"/><text x="${W - P.r}" y="${y(target) - 4}" text-anchor="end" font-size="10.5" fill="#1f9d55" font-weight="700">avg ${target}</text>` : "";
@@ -1457,7 +1471,7 @@ function studyView(st, backLink) {
   const ed = canEditMarks(st), today = todayStr();
   const day = S.studyDay || today;
   const map = studyMap(st.id), hrs = d => (map[d] ? map[d].size : 0);
-  const sel = map[day] || new Set();
+  const sel = map[day] || new Map();
   // stats
   const days = Object.keys(map).filter(d => map[d].size).sort();
   const first = days[0] || today;
@@ -1471,28 +1485,36 @@ function studyView(st, backLink) {
   const best = days.reduce((b, d) => hrs(d) > (b ? hrs(b) : 0) ? d : b, null);
   const kpi = (l, v, sub) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
   // charts
-  const last14 = Array.from({ length: 14 }, (_, i) => shiftDay(today, i - 13)).map(d => ({ label: fmtShort(d).replace(" ", "\u00a0"), title: fmtDate(d), v: hrs(d), hi: d === today }));
-  const weeks = Array.from({ length: 12 }, (_, i) => shiftDay(ws, (i - 11) * 7)).map(w => { const e = shiftDay(w, 6); const sp = span(w, e > today ? today : e); return { label: fmtShort(w), title: `Week of ${fmtDate(w)}`, v: sp.t, hi: w === ws }; });
-  const months = Array.from({ length: 6 }, (_, i) => { const d = dayObj(ms); d.setMonth(d.getMonth() - (5 - i)); const a = ymd(d); const e = new Date(d); e.setMonth(e.getMonth() + 1); e.setDate(0); const b = ymd(e) > today ? today : ymd(e); return { label: d.toLocaleDateString("en-GB", { month: "short" }), title: d.toLocaleDateString("en-GB", { month: "long", year: "numeric" }), v: a > today ? 0 : span(a, b).t, hi: a === ms }; });
-  const byHour = Array(24).fill(0); Object.values(map).forEach(set => set.forEach(h => byHour[h]++));
+  const tipOf = o => SD_SUBJ.filter(([k]) => o[k]).map(([k, l]) => `${l} ${o[k]} h`).concat(o[""] ? [`not set ${o[""]} h`] : []).join(", ");
+  const bar = (a, b, extra) => { const o = a > today ? { cm: 0, phys: 0, chem: 0, "": 0 } : sdBySubj(map, a, b > today ? today : b); const v = o.cm + o.phys + o.chem + o[""]; return { v, parts: sdParts(o), tip: tipOf(o), ...extra }; };
+  const last14 = Array.from({ length: 14 }, (_, i) => shiftDay(today, i - 13)).map(d => bar(d, d, { label: fmtShort(d).replace(" ", "\u00a0"), title: fmtDate(d), hi: d === today }));
+  const weeks = Array.from({ length: 12 }, (_, i) => shiftDay(ws, (i - 11) * 7)).map(w => bar(w, shiftDay(w, 6), { label: fmtShort(w), title: `Week of ${fmtDate(w)}`, hi: w === ws }));
+  const months = Array.from({ length: 6 }, (_, i) => { const d = dayObj(ms); d.setMonth(d.getMonth() - (5 - i)); const a = ymd(d); const e = new Date(d); e.setMonth(e.getMonth() + 1); e.setDate(0); return bar(a, ymd(e), { label: d.toLocaleDateString("en-GB", { month: "short" }), title: d.toLocaleDateString("en-GB", { month: "long", year: "numeric" }), hi: a === ms }); });
+  const legend = `<div class="pm-legend" style="margin:.2rem 0 .4rem">${SD_SUBJ.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+  const subjCard = (title, a, b) => { const o = sdBySubj(map, a, b), t = o.cm + o.phys + o.chem + o[""];
+    return `<div class="card"><h2 style="margin-bottom:.6rem">${title} <span class="muted small" style="font-weight:500">${t} h</span></h2>${SD_SUBJ.map(([k, l, c]) => `<div class="sd-sub"><span><i style="background:${c}"></i>${l}</span><b>${o[k]} h</b><span class="sd-bar"><em style="width:${t ? o[k] / t * 100 : 0}%;background:${c}"></em></span><span class="muted small">${t ? Math.round(o[k] / t * 100) : 0}%</span></div>`).join("")}${o[""] ? `<div class="small muted" style="margin-top:.3rem">${o[""]} h with no subject picked</div>` : ""}</div>`; };
+  const byHour = Array(24).fill(0); Object.values(map).forEach(mp => mp.forEach((sj, h) => byHour[h]++));
   const maxH = Math.max(1, ...byHour);
   const heat = `<div class="sd-heat">${byHour.map((c, h) => `<div title="${hourLbl(h)}: ${c} day${c === 1 ? "" : "s"}"><i style="background:rgba(31,95,209,${c ? .15 + .85 * c / maxH : .05})"></i><span>${h}</span></div>`).join("")}</div>`;
-  const slots = Array.from({ length: 24 }, (_, h) => `<button class="sd-h ${sel.has(h) ? "on" : ""}" ${ed ? `data-sdh="${st.id}|${day}|${h}"` : "disabled"}>${hourLbl(h)}</button>`).join("");
+  const slots = Array.from({ length: 24 }, (_, h) => { const on = sel.has(h), sj = sel.get(h); return `<button class="sd-h ${on ? "on" : ""}" style="${on ? `background:${sdCol(sj)};border-color:${sdCol(sj)}` : ""}" ${ed ? `data-sdh="${st.id}|${day}|${h}"` : "disabled"} title="${hourLbl(h)}${on ? " — " + sdName(sj) : ""}">${hourLbl(h)}${on ? `<small>${esc(sdName(sj).replace("Combined Maths", "C. Maths"))}</small>` : ""}</button>`; }).join("");
+  const dayO = sdBySubj(map, day, day);
   return { html: `${curRole() === "parent" ? childBar() : ""}${backLink || ""}
     <div class="pagehead"><div><h1>Daily target</h1><div class="muted">${esc(st.full_name)} · study hours</div></div></div>
     <div class="card" style="margin-bottom:1rem">
       <div class="row" style="justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap">
         <div class="row" style="gap:.4rem;align-items:center"><button class="btn-sm" data-sdday="${shiftDay(day, -1)}">‹</button><input type="date" id="sdDate" value="${day}" max="${today}" style="width:auto"><button class="btn-sm" data-sdday="${shiftDay(day, 1)}" ${day >= today ? "disabled" : ""}>›</button>${day !== today ? `<button class="btn-sm" data-sdday="${today}">Today</button>` : ""}</div>
         <div class="sd-today"><b>${sel.size}</b> hour${sel.size === 1 ? "" : "s"} studied on ${day === today ? "today" : fmtDate(day)}</div></div>
-      <p class="small muted" style="margin:.6rem 0 .8rem">${ed ? "Tick each hour you studied. Example: studied 9 am to 12 pm → tick 9am–10am, 10am–11am and 11am–12pm." : "Hours ticked by the student."}</p>
-      <div class="sd-hours">${slots}</div></div>
+      <p class="small muted" style="margin:.6rem 0 .5rem">${ed ? "Tap each hour you studied and pick the subject. Example: Combined Maths 9 am to 12 pm → tap 9am–10am, 10am–11am and 11am–12pm and choose Combined Maths. Tap a coloured hour to change or remove it." : "Hours ticked by the student, coloured by subject."}</p>
+      ${legend}<div class="sd-hours">${slots}</div>
+      ${sel.size ? `<div class="row small" style="gap:1.2rem;margin-top:.7rem;flex-wrap:wrap">${SD_SUBJ.map(([k, l, c]) => `<span><i class="sd-dot" style="background:${c}"></i>${l}: <b>${dayO[k]} h</b></span>`).join("")}</div>` : ""}</div>
     <div class="grid g4" style="margin-bottom:1rem">
       ${kpi("Today", `${hrs(today)}<span class="muted" style="font-size:1rem"> h</span>`, streak ? `🔥 ${streak}-day streak` : "no streak yet")}
       ${kpi("This week", `${wk.t}<span class="muted" style="font-size:1rem"> h</span>`, `avg ${Math.round(wk.t / wk.c * 10) / 10} h/day · last week ${lastWeek.t} h`)}
       ${kpi("This month", `${mo.t}<span class="muted" style="font-size:1rem"> h</span>`, `avg ${Math.round(mo.t / mo.c * 10) / 10} h/day`)}
       ${kpi("Average per day", `${avgAll}<span class="muted" style="font-size:1rem"> h</span>`, `${all.t} h in ${all.c} days · best ${best ? hrs(best) + " h (" + fmtShort(best) + ")" : "—"}`)}
     </div>
-    <div class="card" style="margin-bottom:1rem"><h2>📅 Daily — last 14 days</h2>${barsSvg(last14, { target: avgAll || null })}</div>
+    <div class="grid g3" style="margin-bottom:1rem">${subjCard("This week by subject", ws, today)}${subjCard("This month by subject", ms, today)}${subjCard("All time by subject", first, today)}</div>
+    <div class="card" style="margin-bottom:1rem"><h2>📅 Daily — last 14 days</h2>${legend}${barsSvg(last14, { target: avgAll || null })}</div>
     <div class="grid g2" style="margin-bottom:1rem">
       <div class="card"><h2>🗓 Weekly — last 12 weeks</h2>${barsSvg(weeks, { W: 520 })}</div>
       <div class="card"><h2>📆 Monthly — last 6 months</h2>${barsSvg(months, { W: 520 })}</div></div>
@@ -1501,7 +1523,7 @@ function studyView(st, backLink) {
     mount(el) { bindChildBar(el); const inp = $("#sdDate", el); if (inp) inp.onchange = () => { if (inp.value) { S.studyDay = inp.value > today ? today : inp.value; render(); } }; } };
 }
 
-const fmtRanges = set => { const hs = [...set].sort((a, b) => a - b), out = []; hs.forEach(h => { const last = out[out.length - 1]; if (last && last[1] === h) last[1] = h + 1; else out.push([h, h + 1]); });
+const fmtRanges = set => { const hs = [...(set instanceof Map ? set.keys() : set)].sort((a, b) => a - b), out = []; hs.forEach(h => { const last = out[out.length - 1]; if (last && last[1] === h) last[1] = h + 1; else out.push([h, h + 1]); });
   const f = x => `${((x + 11) % 12) + 1}${x < 12 || x === 24 ? "am" : "pm"}`; return out.map(([a, b]) => `${f(a)}–${f(b)}`); };
 function studyDetailView(st) {
   if (!st || !isAL(st)) return { html: `<div class="card empty">Daily target is for A/L students.</div>` };
@@ -1515,10 +1537,10 @@ function studyDetailView(st) {
     const tot = list.reduce((a, d) => a + hrs(d), 0), studied = list.filter(d => hrs(d)).length;
     const name = dayObj(m + "-01").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
     return `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.5rem"><h2 style="margin:0">${name}</h2>
-      <span class="small muted">Total <b style="color:#0A2A66">${tot} h</b> · studied on ${studied} of ${list.length} days · avg ${Math.round(tot / list.length * 10) / 10} h/day</span></div>
-      <div class="table-wrap" style="margin-top:.6rem"><table class="pm-table sd-table"><tr><th>Date</th><th>Day</th><th class="num">Hours</th><th>Time studied</th></tr>
+      <span class="small muted">Total <b style="color:#0A2A66">${tot} h</b> (${(o => SD_SUBJ.map(([k, l]) => `${l.replace("Combined Maths", "C. Maths")} ${o[k]} h`).join(", "))(sdBySubj(map, list[list.length - 1], list[0]))}) · studied on ${studied} of ${list.length} days · avg ${Math.round(tot / list.length * 10) / 10} h/day</span></div>
+      <div class="table-wrap" style="margin-top:.6rem"><table class="pm-table sd-table"><tr><th>Date</th><th>Day</th><th class="num">Hours</th>${SD_SUBJ.map(([, l, c]) => `<th class="num"><i class="sd-dot" style="background:${c}"></i>${l.replace("Combined Maths", "C. Maths")}</th>`).join("")}<th>Time studied</th></tr>
       ${list.map(d => { const h = hrs(d), dd = dayObj(d); return `<tr class="${h ? "" : "sd-zero"}"><td><b>${fmtDate(d)}</b></td><td class="muted">${dd.toLocaleDateString("en-GB", { weekday: "short" })}</td>
-        <td class="num"><span class="pm-pill ${h >= 6 ? "ok" : h >= 3 ? "warn" : h ? "bad" : ""}">${h}</span></td><td class="small">${h ? fmtRanges(map[d]).join(", ") : "—"}</td></tr>`; }).join("")}</table></div></div>`;
+        <td class="num"><span class="pm-pill ${h >= 6 ? "ok" : h >= 3 ? "warn" : h ? "bad" : ""}">${h}</span></td>${SD_SUBJ.map(([k]) => { const n = h ? [...map[d].values()].filter(v => v === k).length : 0; return `<td class="num">${n || "—"}</td>`; }).join("")}<td class="small">${h ? SD_SUBJ.concat([["", "Not set", "#9aa3b8"]]).map(([k, l, c]) => { const sub = new Set([...map[d]].filter(([, v]) => (v || "") === k).map(([hh]) => hh)); return sub.size ? `<span style="color:${c};font-weight:700">${l.replace("Combined Maths", "C. Maths")}</span> ${fmtRanges(sub).join(", ")}` : ""; }).filter(Boolean).join(" · ") : "—"}</td></tr>`; }).join("")}</table></div></div>`;
   }).join("");
   const allT = days.reduce((a, d) => a + hrs(d), 0);
   return { html: `${curRole() === "parent" ? childBar() : ""}${back}<div class="pagehead"><div><h1>Study record</h1><div class="muted">${esc(st.full_name)} · ${allT} hours since ${fmtDate(days[0])}</div></div></div>${html}`, mount: bindChildBar };
@@ -1527,11 +1549,16 @@ document.addEventListener("click", async e => {
   const h = e.target.closest("[data-sdh]"), d = e.target.closest("[data-sdday]");
   if (d) { S.studyDay = d.dataset.sdday; render(); }
   else if (h) {
-    const [sid, day, hour] = h.dataset.sdh.split("|"); const on = !h.classList.contains("on");
-    h.classList.toggle("on", on); h.disabled = true;
-    try { await api.toggleStudy({ student_id: sid, day, hour: +hour }, on); await refresh(); render(); }
-    catch (err) { h.classList.toggle("on", !on); h.disabled = false; toast(err.message, true); }
+    const [sid, day, hour] = h.dataset.sdh.split("|"); const had = h.classList.contains("on");
+    document.querySelectorAll(".sd-pick").forEach(x => x.remove());
+    const pk = document.createElement("div"); pk.className = "sd-pick";
+    pk.innerHTML = `<div class="small muted" style="margin-bottom:.4rem">${hourLbl(+hour)} — which subject?</div>` + SD_SUBJ.map(([k, l, c]) => `<button data-pk="${k}" style="background:${c};border-color:${c};color:#fff">${l}</button>`).join("") + (had ? `<button data-pk="" class="btn-danger">Remove</button>` : "") + `<button data-pk="x">Cancel</button>`;
+    document.body.appendChild(pk);
+    const r = h.getBoundingClientRect(); pk.style.top = (window.scrollY + r.bottom + 6) + "px"; pk.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + innerWidth - pk.offsetWidth - 8)) + "px";
+    pk.onclick = async ev => { const b = ev.target.closest("[data-pk]"); if (!b) return; ev.stopPropagation(); const v = b.dataset.pk; pk.remove(); if (v === "x") return;
+      try { await api.setStudy({ student_id: sid, day, hour: +hour }, v || null); await refresh(); render(); } catch (err) { toast(err.message, true); } };
   }
+  else if (!e.target.closest(".sd-pick")) document.querySelectorAll(".sd-pick").forEach(x => x.remove());
 });
 function notesHtml(sid) {
   const notes = (D().notes || []).filter(n => n.student_id === sid).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
