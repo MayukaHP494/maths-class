@@ -2257,7 +2257,8 @@ const TUTOR_VIEWS = {
       <div class="card" style="margin-bottom:1rem"><h2>Student's work</h2>${await filesHtml(sub)}
         <div class="row" style="margin-top:.6rem">${h.paper_path ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(await api.fileUrl("papers", h.paper_path) || "#")}">📄 Question paper</a>` : ""}${h.answers_path ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(await api.fileUrl("answers", h.answers_path) || "#")}">📘 Marking scheme</a>` : ""}</div></div>
       <form id="markForm">${!qs.length ? `<div class="card" style="margin-bottom:1rem"><h2>Mark</h2>
-        <div class="row" style="align-items:flex-end;gap:.6rem"><div style="width:140px"><label>Score</label><input type="number" name="score" min="0" max="${hwTotal(h.id)}" step="0.5" value="${esc(sub.total_score ?? "")}" required></div><div style="padding-bottom:.6rem;font-size:1.1rem">/ <b>${fmtMark(hwTotal(h.id))}</b></div><button type="button" class="btn-sm" id="fullScore" style="margin-bottom:.4rem">Full marks</button></div></div>` : `<div class="card" style="margin-bottom:1rem"><h2>Marks <span class="muted small" id="tot"></span></h2>
+        <div class="row" style="align-items:flex-end;gap:.6rem"><div style="width:140px"><label>Score</label><input type="number" name="score" min="0" step="0.5" value="${esc(sub.total_score ?? "")}" required></div><div style="padding-bottom:.6rem;font-size:1.3rem">/</div><div style="width:140px"><label>Out of (full marks)</label><input type="number" name="outof" min="1" step="0.5" value="${esc(+sub.total_max > 0 ? sub.total_max : hwTotal(h.id) > 0 ? hwTotal(h.id) : "")}" placeholder="e.g. 40" required></div><button type="button" class="btn-sm" id="fullScore" style="margin-bottom:.4rem">Give full marks</button></div>
+        <p class="small muted" style="margin:.5rem 0 0">Type the paper's total in “Out of”. It's remembered for this homework, so the next student's hand-in fills it in for you.</p></div>` : `<div class="card" style="margin-bottom:1rem"><h2>Marks <span class="muted small" id="tot"></span></h2>
         <div class="table-wrap"><table><tr><th>Q</th><th>Question &amp; answer</th><th style="width:90px">Marks</th><th style="width:150px">Result</th><th>Comment to student</th></tr>
         ${qs.map(q => { const r = rs.find(x => x.question_id === q.id) || { marks_awarded: 0, result: "not_attempted", comment: "" }; const s = sc[q.id];
           return `<tr data-q="${q.id}" data-max="${q.max_marks}"><td><b>${esc(q.label)}</b><div class="small muted">${esc(q.topic || "")}</div></td>
@@ -2273,7 +2274,7 @@ const TUTOR_VIEWS = {
       mount(el) {
         const form = $("#markForm", el);
         const tot = () => { const te = $("#tot", el); if (!te) return; const t = $$("tr[data-q]", form).reduce((a, tr) => a + num($("[name=m]", tr).value), 0); te.textContent = `· total ${fmtMark(t)}/${fmtMark(hwTotal(h.id))}`; };
-        const fs = $("#fullScore", el); if (fs) fs.onclick = () => { form.score.value = hwTotal(h.id); };
+        const fs = $("#fullScore", el); if (fs) fs.onclick = () => { if (num(form.outof.value) > 0) form.score.value = form.outof.value; else { toast("Type the full marks in “Out of” first", true); form.outof.focus(); } };
         $$("tr[data-q]", form).forEach(tr => { const m = $("[name=m]", tr), r = $("[name=r]", tr), max = num(tr.dataset.max);
           m.oninput = () => { const v = num(m.value); r.value = v >= max ? "correct" : v > 0 ? "partial" : (r.value === "not_attempted" ? "not_attempted" : "incorrect"); tot(); }; });
         tot();
@@ -2282,10 +2283,12 @@ const TUTOR_VIEWS = {
           try {
             const rows = $$("tr[data-q]", form).map(tr => ({ question_id: tr.dataset.q, marks_awarded: Math.min(num(tr.dataset.max), Math.max(0, num($("[name=m]", tr).value))), result: $("[name=r]", tr).value, comment: $("[name=c]", tr).value.trim() }));
             const points = form.points.value.split("\n").map(x => x.trim()).filter(Boolean);
-            const max = hwTotal(h.id);
-            const totals = !qs.length ? { score: Math.min(max, Math.max(0, num(form.score.value))), max } : null;
-            if (totals && !(max > 0)) throw new Error("This homework has no total marks — set them with Edit homework first.");
+            const max = !qs.length ? num(form.outof.value) : hwTotal(h.id);
+            if (!qs.length && !(max > 0)) throw new Error("Type the full marks in “Out of”.");
+            if (!qs.length && num(form.score.value) > max) throw new Error("The score is more than the full marks.");
+            const totals = !qs.length ? { score: Math.max(0, num(form.score.value)), max } : null;
             await api.saveResults(sub.id, rows, form.feedback.value.trim(), points, "reviewed", totals);
+            if (!qs.length && num(h.total_marks) !== max) await api.updateHomework(h.id, { total_marks: max });
             await refresh(); toast("Saved — the result is now visible to the student and parent"); render();
           } catch (err) { toast(err.message, true); btn.disabled = false; }
         };
