@@ -865,6 +865,13 @@ function studentStats(sid) {
   const results = D().results.filter(r => markedIds.has(r.submission_id));
   const counts = { correct: 0, partial: 0, incorrect: 0, not_attempted: 0 };
   results.forEach(r => counts[r.result] = (counts[r.result] || 0) + 1);
+  // Score-only homework (no per-question rows): 1 mark = 1 question
+  const withRows = new Set(results.map(r => r.submission_id));
+  let estQ = 0;
+  marked.filter(s => !withRows.has(s.id)).forEach(s => { const sc = Math.max(0, num(s.total_score)), mx = Math.round(num(s.total_max)); if (!(mx > 0)) return;
+    const full = Math.min(mx, Math.floor(sc)), half = sc - Math.floor(sc) > 0 && full < mx ? 1 : 0;
+    counts.correct += full; counts.partial += half; counts.incorrect += Math.max(0, mx - full - half); estQ += mx; });
+  counts.estimated = estQ;
   const trend = marked.map(s => { const h = hwOf(s.homework_id); return { label: h?.title || "", date: h?.due_date || s.submitted_at, pct: Math.round(s.total_score / s.total_max * 100) }; })
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const topics = {};
@@ -877,7 +884,7 @@ function studentStats(sid) {
   topicList.filter(t => t.pct < 65).slice(0, 3).forEach(t => improve.push({ kind: "topic", text: `Practise ${t.topic}`, sub: `${t.pct}% of marks so far` }));
   latest.slice(0, 2).forEach(s => (s.improvement_points || []).forEach(p => { if (!improve.some(x => x.text === p)) improve.push({ kind: "tip", text: p, sub: `From “${hwOf(s.homework_id)?.title || ""}”` }); }));
   if (overdue.length) improve.unshift({ kind: "overdue", text: `${overdue.length} homework overdue`, sub: overdue.map(h => h.title).join(", ") });
-  return { st, hws, subs, marked, avg, counts, trend, topicList, pending, overdue, improve: improve.slice(0, 6), totalQ: results.length };
+  return { st, hws, subs, marked, avg, counts, trend, topicList, pending, overdue, improve: improve.slice(0, 6), totalQ: results.length + estQ };
 }
 
 function hwStatusChip(h, sub) {
@@ -917,7 +924,7 @@ function donut(counts) {
   return `<div class="row" style="gap:1.4rem"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Question results">${segs}
     <text x="70" y="68" text-anchor="middle" font-size="24" font-weight="800" fill="#1c2033">${pct(counts.correct || 0, total)}%</text>
     <text x="70" y="88" text-anchor="middle" font-size="11" fill="#6b7089">fully correct</text></svg>
-    <div class="legend" style="flex-direction:column">${legend}<div class="muted small">${total} questions marked</div></div></div>`;
+    <div class="legend" style="flex-direction:column">${legend}<div class="muted small">${total} questions marked</div>${counts.estimated ? `<div class="muted small" style="max-width:16em">Homework marked with one total score counts as 1 mark per question.</div>` : ""}</div></div>`;
 }
 const bar = (p, cls) => `<div class="bar ${cls ?? level(p)}"><span style="width:${Math.max(0, Math.min(100, p || 0))}%"></span></div>`;
 
