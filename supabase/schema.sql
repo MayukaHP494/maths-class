@@ -398,3 +398,7 @@ create policy "deadlines tutor" on public.practice_deadlines for all using (publ
 
 -- Target shows in the student's To do only from this date
 alter table public.practice_deadlines add column if not exists start_date date;
+
+-- Must-do years picked by the tutor (null = all 26); end date optional
+alter table public.practice_deadlines add column if not exists years int[];
+alter table public.practice_deadlines alter column due_date drop not null;
