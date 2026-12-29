@@ -380,3 +380,18 @@ alter table public.study_hours add column if not exists subject text;
 
 -- Tutor-chosen lesson for the next session ('custom' = typed topic in current_focus)
 alter table public.classes add column if not exists next_lesson_id text;
+
+-- Tutor-set deadlines for finishing all past-paper years of one tracker row
+create table if not exists public.practice_deadlines (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  subject text not null, paper text not null, question int not null, due_date date not null,
+  created_at timestamptz not null default now(),
+  unique (student_id, subject, paper, question)
+);
+alter table public.practice_deadlines enable row level security;
+grant select, insert, update, delete on public.practice_deadlines to authenticated;
+drop policy if exists "deadlines read" on public.practice_deadlines;
+drop policy if exists "deadlines tutor" on public.practice_deadlines;
+create policy "deadlines read" on public.practice_deadlines for select using (public.is_tutor() or student_id in (select public.my_student_ids()));
+create policy "deadlines tutor" on public.practice_deadlines for all using (public.is_tutor()) with check (public.is_tutor());

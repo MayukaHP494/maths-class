@@ -199,6 +199,14 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .pp-papers button{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;padding:.55em 1em;border-radius:12px;font-weight:700}
 .pp-papers button span{font-size:.78rem;font-weight:600;color:var(--muted)}
 .pp-papers button.on{background:#0A2A66;color:#fff;border-color:#0A2A66}.pp-papers button.on span{color:#9fdcff}
+.dl-wrap{margin-top:.8rem;border-top:1px solid var(--line);padding-top:.8rem}
+.dl-head{display:flex;gap:.6rem;align-items:baseline;margin-bottom:.6rem}
+.dl-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-bottom:.7rem}
+.dl-k{background:#f3f7fd;border-radius:12px;padding:.6rem .8rem;display:flex;flex-direction:column}.dl-k span{font-size:.78rem;color:var(--muted)}.dl-k b{font-size:1.5rem;color:#0A2A66;line-height:1.2}.dl-k small{font-size:.75rem;color:var(--muted)}
+.dl-k.hot{background:#e8f6ee}.dl-k.hot b{color:#1f9d55}.dl-k.bad{background:#fde8e8}.dl-k.bad b{color:#c22}
+.dl-row{cursor:pointer;gap:.8rem}.dl-row:hover{background:#f6f9fe}
+.pp-flash{box-shadow:0 0 0 3px #5CC8FF;transition:box-shadow .3s}
+@media (max-width:760px){.dl-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pp-list{display:grid;gap:.8rem}
 .pp-topic{margin-left:.35rem;color:#1F5FD1;font-weight:700}
 .pp-si{font-family:"Noto Sans Sinhala","Noto Sans Sinhala Variable","Iskoola Pota","Nirmala UI",system-ui,sans-serif;font-size:1.02rem}
@@ -355,7 +363,7 @@ const safeName = n => n.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
 
 /* ============================================================ DEMO BACKEND */
 function makeDemoBackend() {
-  const KEY = "classportal-demo-v16", SESSION = "classportal-demo-session";
+  const KEY = "classportal-demo-v17", SESSION = "classportal-demo-session";
   const blobs = {}; // in-memory uploaded files for this visit
   let db = null;
   try { db = JSON.parse(lsGet(KEY)); } catch {}
@@ -416,9 +424,11 @@ function makeDemoBackend() {
         notes: (db.notes || []).filter(n => tutor || sids.includes(n.student_id)),
         marks: (db.marks || []).filter(m => tutor || sids.includes(m.student_id)),
         practice: (db.practice || []).filter(m => tutor || sids.includes(m.student_id)),
+        deadlines: (db.deadlines || []).filter(m => tutor || sids.includes(m.student_id)),
         study: (db.study || []).filter(m => tutor || sids.includes(m.student_id)),
       });
     },
+    async setDeadline(p, due) { db.deadlines = (db.deadlines || []).filter(x => !(x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question)); if (due) db.deadlines.push({ id: newId(), ...p, due_date: due, created_at: new Date().toISOString() }); save(); },
     async setStudy(p, subject) { db.study = db.study || []; const same = x => x.student_id === p.student_id && x.day === p.day && x.hour === p.hour; db.study = db.study.filter(x => !same(x)); if (subject) db.study.push({ id: newId(), ...p, subject }); save(); },
     async togglePractice(p, on) { db.practice = db.practice || []; const same = x => x.student_id === p.student_id && x.subject === p.subject && x.paper === p.paper && x.question === p.question && x.year === p.year; if (on) { if (!db.practice.some(same)) db.practice.push({ id: newId(), ...p, created_at: new Date().toISOString() }); } else db.practice = db.practice.filter(x => !same(x)); save(); },
     async testWhatsApp() { return { skipped: "Demo mode — alerts only work on the live site." }; },
@@ -612,6 +622,7 @@ function seedDemo() {
   [11, 12, 13, 14, 15, 16, 17].forEach((q, qi) => { for (let y = 2000; y <= 2025; y++) { if (Math.random() < 0.55 - qi * 0.06) [[11], [121, 122], [131, 132], [14], [15], [161, 162], [17]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: pq, year: y, created_at: new Date(Date.now() - Math.floor(Math.random() * 40) * 864e5).toISOString() })); if (Math.random() < 0.4 - qi * 0.04) [[111, 112], [121, 122], [13], [141, 142], [151, 152], [16], [171, 172]][qi].forEach(pq => db.practice.push({ id: newId(), student_id: als.id, subject: "cm", paper: "applied", question: pq, year: y, created_at: new Date(Date.now() - Math.floor(Math.random() * 40) * 864e5).toISOString() })); } });
   db.study = [];
   for (let d = -75; d <= -1; d++) { const day = addDays(d); if (Math.random() < 0.15) continue; const blocks = [[9, 12], [14, 17], [19, 22]]; blocks.forEach(([a, b]) => { if (Math.random() < 0.6) { const sj = ["cm", "phys", "chem"][Math.floor(Math.random() * 3)]; for (let h = a; h < b; h++) if (Math.random() < 0.85) db.study.push({ id: newId(), student_id: als.id, day, hour: h, subject: sj }); } }); }
+  db.deadlines = [{ id: newId(), student_id: als.id, subject: "cm", paper: "pure", question: 121, due_date: addDays(10) }, { id: newId(), student_id: als.id, subject: "phys", paper: "essay", question: 2, due_date: addDays(4) }];
   for (let k = 0; k < 22; k++) { const g = k * 1.3; const p = Math.min(98, rnd(38, 52) + g), a = Math.min(98, rnd(32, 48) + g); M("cm", "past", `${2000 + k} A/L`, -170 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 21; k++) { const g = k * 1.4; const p = Math.min(98, rnd(35, 50) + g), a = Math.min(98, rnd(30, 46) + g); M("cm", "model", `Model paper ${k + 1}`, -165 + k * 7, { pure: p, applied: a, total: (p + a) / 2, total_max: 100 }); }
   for (let k = 0; k < 12; k++) { const mc = Math.min(50, rnd(24, 32) + Math.round(k * .7)), es = Math.min(50, rnd(18, 27) + Math.round(k * .6)); M("phys", "past", `${2012 + k} A/L`, -120 + k * 9, { mcq: mc, essay: es, total: mc + es, total_max: 100 }); }
@@ -670,7 +681,13 @@ function makeLiveBackend() {
       const practice = prRes.error ? [] : prRes.data;
       const stRes = await sb.from("study_hours").select("student_id, day, hour, subject");
       const study = stRes.error ? [] : stRes.data;
-      return { classes, students, parents, lessons, homeworks, questions, submissions, results, notes, marks, practice, study };
+      const dlRes = await sb.from("practice_deadlines").select("*");
+      const deadlines = dlRes.error ? [] : dlRes.data;
+      return { classes, students, parents, lessons, homeworks, questions, submissions, results, notes, marks, practice, study, deadlines };
+    },
+    async setDeadline(p, due) {
+      if (due) chk(await sb.from("practice_deadlines").upsert({ ...p, due_date: due }, { onConflict: "student_id,subject,paper,question" }));
+      else chk(await sb.from("practice_deadlines").delete().match(p));
     },
     async setStudy(p, subject) {
       if (subject) chk(await sb.from("study_hours").upsert({ ...p, subject }, { onConflict: "student_id,day,hour" }));
@@ -1417,6 +1434,47 @@ const PP_CFG = {
 S.ppSubj = "cm"; S.ppPaper = "pure";
 const practiceDone = (sid, subj, paper) => new Set((D().practice || []).filter(p => p.student_id === sid && p.subject === subj && p.paper === paper).map(p => p.question + "-" + p.year));
 
+
+const ppItem = (subj, paper, q) => { const c = PP_CFG[subj]; if (!c) return null; const list = (c.itemsBy && c.itemsBy[paper]) || c.items; return list.find(x => x[0] === +q) || null; };
+const ppLabelText = (subj, paper, q) => { const it = ppItem(subj, paper, q); if (!it) return `Question ${q}`; const [, label, topic] = it; return withEn(label) + (topic ? " " + withEn(topic) : ""); };
+const daysBetween = (a, b) => Math.round((dayObj(b) - dayObj(a)) / 864e5);
+function deadlinesFor(sid) {
+  const today = todayStr();
+  return (D().deadlines || []).filter(d => d.student_id === sid && ppItem(d.subject, d.paper, d.question)).map(d => {
+    const done = (D().practice || []).filter(p => p.student_id === sid && p.subject === d.subject && p.paper === d.paper && +p.question === +d.question).length;
+    const left = Math.max(0, PP_YEARS.length - done), daysLeft = daysBetween(today, d.due_date) + 1;
+    const perDay = left ? (daysLeft > 0 ? Math.ceil(left / daysLeft) : left) : 0;
+    return { ...d, done, left, daysLeft, perDay, overdue: left > 0 && daysLeft <= 0, complete: left === 0 };
+  }).filter(d => !(d.complete && d.daysLeft < 0)).sort((a, b) => (a.complete - b.complete) || a.due_date.localeCompare(b.due_date));
+}
+function deadlineTodoHtml(st) {
+  const list = deadlinesFor(st.id); if (!list.length) return "";
+  const active = list.filter(d => !d.complete), left = active.reduce((a, d) => a + d.left, 0), today = active.reduce((a, d) => a + d.perDay, 0);
+  const next = active[0];
+  const subjCol = k => (SD_SUBJ.find(x => x[0] === k) || [, , "#9aa3b8"])[2];
+  const box = (l, v, sub, cls) => `<div class="dl-k ${cls || ""}"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  return `<div class="dl-wrap"><div class="dl-head"><b>📌 Past paper targets</b><span class="small muted">set by ${esc(CONFIG.TUTOR_NAME)}</span></div>
+    <div class="dl-kpis">${box("Targets", active.length, list.length - active.length ? `${list.length - active.length} finished` : "")}${box("Questions left", left)}${box("Do today", today, "to stay on track", today ? "hot" : "")}${box("Next deadline", next ? fmtShort(next.due_date) : "—", next ? (next.daysLeft > 1 ? `${next.daysLeft} days left` : next.daysLeft === 1 ? "today" : "overdue") : "", next && next.overdue ? "bad" : "")}</div>
+    ${list.map(d => { const pct = Math.round(d.done / PP_YEARS.length * 100);
+      const when = d.complete ? `<span class="chip ok">✓ Done</span>` : d.overdue ? `<span class="chip bad">Overdue · ${d.left} left</span>` : `<span class="chip ${d.daysLeft <= 3 ? "warn" : "brand"}">${d.daysLeft === 1 ? "Due today" : d.daysLeft + " days left"}</span>`;
+      return `<div class="list-item dl-row" data-dlgo="${d.subject}|${d.paper}|${d.question}">
+        <div style="width:6px;align-self:stretch;border-radius:4px;background:${subjCol(d.subject)}"></div>
+        <div class="grow"><div><span class="small muted">${esc(subjName(d.subject))}${d.paper === "pure" ? " · Pure" : d.paper === "applied" ? " · Applied" : ""} · </span><b class="pp-si">${esc(ppLabelText(d.subject, d.paper, d.question))}</b></div>
+          <div class="small muted">All ${PP_YEARS.length} years (2000–2025) by <b>${fmtDate(d.due_date)}</b> · ${d.done}/${PP_YEARS.length} done${d.complete ? "" : ` · <b style="color:#0A2A66">${d.perDay} per day</b>`}</div>
+          <div class="pp-bar" style="margin:.4rem 0 0"><i style="width:${pct}%"></i></div></div>${when}</div>`; }).join("")}</div>`;
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-dlgo]"), sd = e.target.closest("[data-setdl]");
+  if (g && !sd) { const [subj, paper, q] = g.dataset.dlgo.split("|"); S.ppSubj = subj; S.ppPaper = paper; render(); setTimeout(() => { const el = document.getElementById(`pp-row-${subj}-${paper}-${q}`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("pp-flash"); setTimeout(() => el.classList.remove("pp-flash"), 1600); } }, 60); }
+  else if (sd) {
+    const [sid, subj, paper, q] = sd.dataset.setdl.split("|"); const cur = (D().deadlines || []).find(d => d.student_id === sid && d.subject === subj && d.paper === paper && +d.question === +q);
+    modal("Deadline for all 26 years", `<p style="margin-top:0"><b class="pp-si">${esc(ppLabelText(subj, paper, q))}</b><br><span class="small muted">${esc(subjName(subj))} · the student should finish 2000–2025 by this date. It shows in their To do list with how many to do each day.</span></p>
+      <label>Deadline</label><input type="date" name="due" value="${esc(cur?.due_date || shiftDay(todayStr(), 13))}" min="${todayStr()}" required>
+      ${cur ? `<button type="button" class="btn-sm btn-danger" id="dlRemove" style="margin-top:.8rem">Remove deadline</button>` : ""}`,
+      { submit: "Save deadline", onSubmit: async fd => { await api.setDeadline({ student_id: sid, subject: subj, paper, question: +q }, fd.get("due")); await refresh(); render(); toast("Deadline set — it's in the student's To do list"); } });
+    const rm = $("#dlRemove"); if (rm) rm.onclick = async () => { await api.setDeadline({ student_id: sid, subject: subj, paper, question: +q }, null); rm.closest(".overlay")?.remove(); await refresh(); render(); toast("Deadline removed"); };
+  }
+});
 function practiceDashHtml(st) {
   const rows = (D().practice || []).filter(p => p.student_id === st.id);
   const today = todayStr(), dOf = p => p.created_at ? ymd(new Date(p.created_at)) : "";
@@ -1458,11 +1516,14 @@ function practiceHtml(st) {
   const paperTabs = `<div class="pp-papers">${papers.map(([k, l]) => { const ids = new Set(itemsFor(k).map(x => x[0])); const n = (D().practice || []).filter(p => p.student_id === st.id && p.subject === subj && p.paper === k && ids.has(p.question)).length; return `<button class="${k === paper ? "on" : ""}" data-pppaper="${k}">${l}<span>${n} / ${itemsFor(k).length * PP_YEARS.length}</span></button>`; }).join("")}</div>`;
   const qs = items.map(([q, label, topic]) => {
     const n = PP_YEARS.filter(y => done.has(q + "-" + y)).length, pctv = Math.round(n / PP_YEARS.length * 100);
-    return `<div class="pp-q"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem"><div><b class="${topic && /^Question/.test(label) ? "" : "pp-si"}">${esc(withEn(label))}</b>${topic ? ` <span class="pp-si pp-topic">${esc(withEn(topic))}</span>` : ""}</div><span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div>
+    const dl = (D().deadlines || []).find(d => d.student_id === st.id && d.subject === subj && d.paper === paper && +d.question === +q);
+    const dlChip = dl ? (n >= PP_YEARS.length ? `<span class="chip ok">✓ Target met</span>` : (() => { const dleft = daysBetween(todayStr(), dl.due_date) + 1; return `<span class="chip ${dleft <= 0 ? "bad" : dleft <= 3 ? "warn" : "brand"}">📅 Due ${fmtShort(dl.due_date)}${dleft > 0 ? ` · ${Math.ceil((PP_YEARS.length - n) / dleft)}/day` : " · overdue"}</span>`; })()) : "";
+    const tutorBtn = curRole() === "tutor" && !S.preview ? `<button class="btn-sm" data-setdl="${st.id}|${subj}|${paper}|${q}">${dl ? "✏️ Deadline" : "📅 Set deadline"}</button>` : "";
+    return `<div class="pp-q" id="pp-row-${subj}-${paper}-${q}"><div class="row" style="justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap"><div><b class="${topic && /^Question/.test(label) ? "" : "pp-si"}">${esc(withEn(label))}</b>${topic ? ` <span class="pp-si pp-topic">${esc(withEn(topic))}</span>` : ""}</div><div class="row" style="gap:.4rem;align-items:center">${dlChip}${tutorBtn}<span class="pp-count ${n === PP_YEARS.length ? "full" : ""}">${n} / ${PP_YEARS.length}</span></div></div>
       <div class="pp-bar"><i style="width:${pctv}%"></i></div>
       <div class="pp-years">${PP_YEARS.map(y => { const on = done.has(q + "-" + y); return `<button class="pp-y ${on ? "on" : ""}" ${ed ? `data-ppy="${st.id}|${subj}|${paper}|${q}|${y}"` : "disabled"} title="${y} A/L — ${esc(label)}${topic ? " " + esc(topic) : ""}${on ? " (done)" : ""}">${y}</button>`; }).join("")}</div></div>`;
   }).join("");
-  return practiceDashHtml(st) + `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
+  return (curRole() === "tutor" && deadlinesFor(st.id).length ? `<div class="card" style="margin-bottom:1rem"><h2 style="margin-bottom:.4rem">📌 Targets you've set</h2>${deadlineTodoHtml(st)}</div>` : "") + practiceDashHtml(st) + `<div class="card" style="margin-bottom:1rem"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap"><div><h2 style="margin:0">🧩 Past paper essay questions</h2>
     <div class="small muted">${cfg.note}${ed ? " Tap a year when you've finished that question — it turns green." : ""}</div></div></div>
     <div style="margin-top:.8rem">${subTabs}${paperTabs}</div><div class="pp-list">${qs}</div></div>`;
 }
@@ -1711,7 +1772,7 @@ const FAMILY_VIEWS = {
     const row = h => { const sub = subFor(h.id, st.id); return `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b><div class="small muted">Due ${fmtDate(h.due_date)} · ${questionsOf(h.id).length ? questionsOf(h.id).length + " questions · " : ""}${fmtMark(hwTotal(h.id))} marks</div></div>${hwStatusChip(h, sub)}</div>`; };
     return {
       html: `${childBar()}<div class="pagehead"><div><h1>Homework</h1><div class="muted">${esc(st.full_name)}</div></div></div>
-      <div class="card" style="margin-bottom:1rem"><h2>To do</h2>${todo.length ? todo.map(row).join("") : `<div class="empty">All caught up 🎉</div>`}</div>
+      <div class="card" style="margin-bottom:1rem"><h2>To do</h2>${todo.length ? todo.map(row).join("") : (isAL(st) && deadlinesFor(st.id).some(d => !d.complete) ? "" : `<div class="empty">All caught up 🎉</div>`)}${isAL(st) ? deadlineTodoHtml(st) : ""}</div>
       ${isAL(st) ? practiceHtml(st) : `<div class="card" style="margin-bottom:1rem"><h2>Handed in</h2>${done.length ? done.map(row).join("") : `<div class="empty">Nothing handed in on the portal yet.</div>`}</div>`}
       ${offline.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Done in class before the portal <span class="chip ok">${offline.length}</span></summary><p class="small muted">These were completed and checked in class. No marks are recorded here — open one to see the answers.</p>${offline.map(h => `<div class="list-item clickable" data-hw="${h.id}"><div class="grow"><b>${esc(h.title)}</b></div><span class="chip ok">✓ Done in class</span></div>`).join("")}</details>` : ""}`,
       mount(el) { bindChildBar(el); $$("[data-hw]", el).forEach(r => r.onclick = () => go("hw", r.dataset.hw)); }
