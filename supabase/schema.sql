@@ -395,3 +395,6 @@ drop policy if exists "deadlines read" on public.practice_deadlines;
 drop policy if exists "deadlines tutor" on public.practice_deadlines;
 create policy "deadlines read" on public.practice_deadlines for select using (public.is_tutor() or student_id in (select public.my_student_ids()));
 create policy "deadlines tutor" on public.practice_deadlines for all using (public.is_tutor()) with check (public.is_tutor());
+
+-- Target shows in the student's To do only from this date
+alter table public.practice_deadlines add column if not exists start_date date;
