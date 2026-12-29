@@ -204,6 +204,7 @@ main{flex:1;padding:1.5rem;max-width:1200px;min-width:0}
 .dl-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-bottom:.7rem}
 .dl-k{background:#f3f7fd;border-radius:12px;padding:.6rem .8rem;display:flex;flex-direction:column}.dl-k span{font-size:.78rem;color:var(--muted)}.dl-k b{font-size:1.5rem;color:#0A2A66;line-height:1.2}.dl-k small{font-size:.75rem;color:var(--muted)}
 .dl-k.hot{background:#e8f6ee}.dl-k.hot b{color:#1f9d55}.dl-k.bad{background:#fde8e8}.dl-k.bad b{color:#c22}
+.dl-n{display:inline-block;min-width:1.5em;margin-left:.3em;padding:0 .4em;border-radius:99px;background:rgba(10,42,102,.1);font-size:.8em}.pm-tabs button.on .dl-n{background:rgba(255,255,255,.25)}
 .dl-row{cursor:pointer;gap:.8rem}.dl-row:hover{background:#f6f9fe}
 .pp-y.req{background:#fde8e8;border-color:#e25555;color:#c22;font-weight:800}.dl-pick .pp-y.was{box-shadow:inset 0 -3px 0 #1f9d55}
 .dl-years{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.35rem}.dl-years span{font-size:.72rem;font-weight:700;color:#c22;background:#fde8e8;border-radius:6px;padding:.05em .4em}
@@ -1455,13 +1456,18 @@ function deadlinesFor(sid) {
 }
 function deadlineTodoHtml(st) {
   const all = deadlinesFor(st.id), tutorView = curRole() === "tutor";
-  const list = tutorView ? all : all.filter(d => d.started); if (!list.length) return "";
+  const ongoing = all.filter(d => d.started), planned = all.filter(d => !d.started);
+  const tab = tutorView && S.dlTab === "planned" ? "planned" : "ongoing";
+  const list = tab === "planned" ? planned.slice().sort((a, b) => (a.start_date || "").localeCompare(b.start_date || "")) : ongoing;
+  if (!all.length || (!tutorView && !ongoing.length)) return "";
+  const tabs = tutorView ? `<div class="pm-tabs" style="margin:.2rem 0 .8rem"><button class="${tab === "ongoing" ? "on" : ""}" data-dltab="ongoing">▶ Ongoing tasks <span class="dl-n">${ongoing.length}</span></button><button class="${tab === "planned" ? "on" : ""}" data-dltab="planned">🗓 Planned tasks <span class="dl-n">${planned.length}</span></button></div>` : "";
   const active = list.filter(d => !d.complete && d.started), left = active.reduce((a, d) => a + d.left, 0), today = active.reduce((a, d) => a + d.perDay, 0);
   const next = active[0];
   const subjCol = k => (SD_SUBJ.find(x => x[0] === k) || [, , "#9aa3b8"])[2];
   const box = (l, v, sub, cls) => `<div class="dl-k ${cls || ""}"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
-  return `<div class="dl-wrap"><div class="dl-head"><b>📌 Past paper targets</b><span class="small muted">set by ${esc(CONFIG.TUTOR_NAME)}</span></div>
-    <div class="dl-kpis">${box("Targets", active.length, list.length - active.length ? `${list.length - active.length} finished` : "")}${box("Questions left", left, "marked in red")}${box("Do today", today, "to stay on track", today ? "hot" : "")}${(() => { const nd = active.find(d => d.due_date); return box("Next deadline", nd ? fmtShort(nd.due_date) : "—", nd ? (nd.daysLeft > 1 ? `${nd.daysLeft} days left` : nd.daysLeft === 1 ? "today" : "overdue") : "", nd && nd.overdue ? "bad" : ""); })()}</div>
+  const planNote = tab === "planned" ? `<div class="small muted" style="margin-bottom:.6rem">Planned tasks are visible to the student on the tracker rows, and move into their To do list on their start date.</div>` : "";
+  return `<div class="dl-wrap"><div class="dl-head"><b>📌 Past paper targets</b><span class="small muted">set by ${esc(CONFIG.TUTOR_NAME)}</span></div>${tabs}
+    ${!list.length ? `<div class="empty">${tab === "planned" ? "No planned tasks." : "No ongoing tasks right now."}</div>` : planNote + `<div class="dl-kpis" ${tab === "planned" ? 'style="display:none"' : ""}>${box("Targets", active.length, list.length - active.length ? `${list.length - active.length} finished` : "")}${box("Questions left", left, "marked in red")}${box("Do today", today, "to stay on track", today ? "hot" : "")}${(() => { const nd = active.find(d => d.due_date); return box("Next deadline", nd ? fmtShort(nd.due_date) : "—", nd ? (nd.daysLeft > 1 ? `${nd.daysLeft} days left` : nd.daysLeft === 1 ? "today" : "overdue") : "", nd && nd.overdue ? "bad" : ""); })()}</div>
     ${list.map(d => { const pct = Math.round(d.done / d.total * 100);
       const when = d.complete ? `<span class="chip ok">✓ Done</span>` : !d.started ? `<span class="chip">Starts ${fmtShort(d.start_date)}</span>` : d.overdue ? `<span class="chip bad">Overdue · ${d.left} left</span>` : d.due_date ? `<span class="chip ${d.daysLeft <= 3 ? "warn" : "brand"}">${d.daysLeft === 1 ? "Due today" : d.daysLeft + " days left"}</span>` : `<span class="chip bad">${d.left} to do</span>`;
       return `<div class="list-item dl-row" data-dlgo="${d.subject}|${d.paper}|${d.question}">
@@ -1469,10 +1475,11 @@ function deadlineTodoHtml(st) {
         <div class="grow"><div><span class="small muted">${esc(subjName(d.subject))}${d.paper === "pure" ? " · Pure" : d.paper === "applied" ? " · Applied" : ""} · </span><b class="pp-si">${esc(ppLabelText(d.subject, d.paper, d.question))}</b></div>
           <div class="small muted">${d.picked ? `<b style="color:#c22">${d.total} must-do years</b>` : `All ${d.total} years (2000–2025)`}${d.start_date ? ` from <b>${fmtDate(d.start_date)}</b>` : ""}${d.due_date ? ` by <b>${fmtDate(d.due_date)}</b>` : ""} · ${d.done}/${d.total} done${d.complete || !d.perDay ? "" : ` · <b style="color:#0A2A66">${d.perDay} per day</b>`}</div>
           ${!d.complete && d.picked ? `<div class="dl-years">${d.leftYears.map(y => `<span>${y}</span>`).join("")}</div>` : ""}
-          <div class="pp-bar" style="margin:.4rem 0 0"><i style="width:${pct}%"></i></div></div>${when}</div>`; }).join("")}</div>`;
+          <div class="pp-bar" style="margin:.4rem 0 0"><i style="width:${pct}%"></i></div></div>${when}</div>`; }).join("")}`}</div>`;
 }
 document.addEventListener("click", e => {
-  const g = e.target.closest("[data-dlgo]"), sd = e.target.closest("[data-setdl]");
+  const g = e.target.closest("[data-dlgo]"), sd = e.target.closest("[data-setdl]"), tb = e.target.closest("[data-dltab]");
+  if (tb) { S.dlTab = tb.dataset.dltab; render(); return; }
   if (g && !sd) { const [subj, paper, q] = g.dataset.dlgo.split("|"); S.ppSubj = subj; S.ppPaper = paper; render(); setTimeout(() => { const el = document.getElementById(`pp-row-${subj}-${paper}-${q}`); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("pp-flash"); setTimeout(() => el.classList.remove("pp-flash"), 1600); } }, 60); }
   else if (sd) {
     const [sid, subj, paper, q] = sd.dataset.setdl.split("|"); const cur = (D().deadlines || []).find(d => d.student_id === sid && d.subject === subj && d.paper === paper && +d.question === +q);
